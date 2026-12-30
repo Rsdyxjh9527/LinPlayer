@@ -35,6 +35,9 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
@@ -299,7 +302,7 @@ fun PlayerPage(nav: NavController, entry: NavBackStackEntry) {
         everMoved = false; buffering = true; position = 0.0; bufferedPosition = 0.0; duration = 0.0; openFailed = false; failReason = null
         Libass.reset()
         (activity as? xyz.linplayer.app.MainActivity)?.askNotificationPermission()
-        app.wantsPip = true
+        app.wantsPip = false // 切后台不进画中画
         if (playAttempt > 0) {
             runCatching { app.call("player.stopPlayback", args("pos" to 0.0)) }
         }
@@ -550,6 +553,15 @@ fun PlayerPage(nav: NavController, entry: NavBackStackEntry) {
         if (!fromSync && latestWpConnected && latestWpIsHost) {
             emitHostPlayback(latestPosition, want, latestSpeed)
         }
+    }
+    // 切到后台立刻暂停,不后台播放、不出画中画
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val obs = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP && !latestPaused) doPause(true)
+        }
+        lifecycleOwner.lifecycle.addObserver(obs)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
     }
     fun doSpeed(v: Double, fromSync: Boolean = false) {
         if (exo != null) exo.setPlaybackSpeed(v.toFloat())

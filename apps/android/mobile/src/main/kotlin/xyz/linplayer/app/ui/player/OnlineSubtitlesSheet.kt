@@ -135,6 +135,7 @@ internal fun OnlineSubtitlesTab(
     var statusText by remember(itemId) { mutableStateOf("点击「搜索」查找在线字幕") }
     var searchJob by remember(itemId) { mutableStateOf<Job?>(null) }
 
+    var ctxReady by remember(itemId) { mutableStateOf(false) }
     var activeChallenge by remember(itemId) { mutableStateOf<OnlineSubtitleChallenge?>(null) }
     var pendingAction by remember(itemId) { mutableStateOf<PendingChallengeAction?>(null) }
 
@@ -146,6 +147,7 @@ internal fun OnlineSubtitlesTab(
         subCtx = built
         val initial = built.initialQueryText()
         if (initial.isNotBlank()) queryInput = initial
+        ctxReady = true
     }
 
     var enabledSources by remember(itemId) { mutableStateOf<List<String>>(emptyList()) }
@@ -205,6 +207,15 @@ internal fun OnlineSubtitlesTab(
                     }
                 }
             }
+        }
+    }
+
+    // 进入在线搜索自动搜一次(聚合源)
+    var autoSearched by remember(itemId) { mutableStateOf(false) }
+    LaunchedEffect(itemId, ctxReady) {
+        if (ctxReady && !autoSearched) {
+            autoSearched = true
+            performSearch("all")
         }
     }
 
