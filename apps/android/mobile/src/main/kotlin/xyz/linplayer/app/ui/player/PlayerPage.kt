@@ -391,7 +391,7 @@ fun PlayerPage(nav: NavController, entry: NavBackStackEntry) {
         val key = subtitleMemoryKey(app.session.value?.server, activeItemId)
         val res = runCatching { app.call("subtitles.recall", args("key" to key)).obj() }
             .getOrNull() ?: return@LaunchedEffect
-        for (slot in listOf("primary", "secondary")) {
+        for (slot in listOf("primary")) {
             val e = res[slot].obj() ?: continue
             if (!e.bool("found")) continue
             val secondary = e.bool("is_secondary")

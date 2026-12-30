@@ -91,8 +91,9 @@ class AppState(val core: CorePort, scope: CoroutineScope) {
         _caps.value = Capabilities.from(runCatching { core.callJson("system.capabilities") }.getOrNull())
         val s = runCatching { Session.from(core.callJson("emby.currentSession")) }.getOrNull()
         val accounts = runCatching { Account.list(core.callJson("account.listAccounts")) }.getOrDefault(emptyList())
-        // ☠ 换账号 / 退登必须清页面留存,否则上一个账号的内容会画给下一个人看
-        if (_session.value?.server != s?.server || _session.value?.userId != s?.userId) {
+        // 退登才清页面留存;切服务器不清 —— 首页按服务器各存一份快照,
+        // 切回来直接画缓存,不用整页封面重新加载
+        if (s == null && _session.value != null) {
             PageCache.clear()
         }
         _session.value = s

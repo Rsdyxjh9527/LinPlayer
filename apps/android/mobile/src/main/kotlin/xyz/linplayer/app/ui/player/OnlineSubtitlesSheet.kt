@@ -105,7 +105,8 @@ internal fun OnlineSubtitlesTab(
 ) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    val supportsDualSub = exo == null
+    // 主副字幕双挂已按用户要求取消:只挂一份主字幕
+    val supportsDualSub = false
 
     var subCtx by remember(itemId) {
         mutableStateOf(

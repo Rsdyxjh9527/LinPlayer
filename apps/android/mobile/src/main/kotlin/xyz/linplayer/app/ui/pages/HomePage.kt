@@ -97,6 +97,7 @@ import xyz.linplayer.app.data.View
 import xyz.linplayer.app.data.arr
 import xyz.linplayer.app.data.block
 import xyz.linplayer.app.data.bool
+import xyz.linplayer.app.data.PageCache
 import xyz.linplayer.app.data.keepState
 import xyz.linplayer.app.data.long
 import xyz.linplayer.app.data.obj
@@ -261,13 +262,38 @@ fun HomePage(nav: NavController) {
         }
     }
 
+    // 首页快照按服务器各存一份:切走时存下当前页,切回来直接恢复,
+    // 封面走核心层磁盘缓存,不再整页骨架重新加载;后台照常刷新数据
+    data class HomeSnapshot(
+        val hero: Block<List<Item>>,
+        val resume: Block<List<Item>>,
+        val nextUp: Block<List<Item>>,
+        val collections: Block<List<Item>>,
+        val views: Block<List<View>>,
+        val latest: Map<String, List<Item>>,
+    )
+
     val switchServer: (Account) -> Unit = { a ->
         if (!a.isActive) scope.launch {
+            val fromId = accounts.firstOrNull { it.isActive }?.id.orEmpty()
+            if (fromId.isNotBlank()) {
+                PageCache.put(
+                    "home.snapshot.$fromId",
+                    HomeSnapshot(hero, resume, nextUp, collections, views, latest),
+                )
+            }
             runCatching { app.call("account.setActiveServer", args("server_id" to a.id)) }
                 .onSuccess {
-                    hero = Block.Loading; resume = Block.Loading
-                    nextUp = Block.Loading; collections = Block.Loading
-                    views = Block.Loading; latest = emptyMap()
+                    val snap = PageCache.get<HomeSnapshot>("home.snapshot.${a.id}")
+                    if (snap != null) {
+                        hero = snap.hero; resume = snap.resume
+                        nextUp = snap.nextUp; collections = snap.collections
+                        views = snap.views; latest = snap.latest
+                    } else {
+                        hero = Block.Loading; resume = Block.Loading
+                        nextUp = Block.Loading; collections = Block.Loading
+                        views = Block.Loading; latest = emptyMap()
+                    }
                     app.refreshSession()
                     reload++
                     app.toast("已切到「${a.name}」", ToastKind.Ok)
