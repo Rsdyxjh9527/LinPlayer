@@ -305,7 +305,7 @@ internal fun UpdateFlow(
             onClose()
         }, "等待安装权限") {
             Dim2(
-                if (stillAwaiting) "请先在系统设置中允许 LinPlayer 安装未知应用，授权返回后将自动继续安装。"
+                if (stillAwaiting) "请先在系统设置中允许须尽欢安装未知应用，授权返回后将自动继续安装。"
                 else "尚未获得「安装未知应用」权限，请前往系统设置开启后再点击「重新安装」。"
             )
             Spacer(Modifier.height(Sp.x16))

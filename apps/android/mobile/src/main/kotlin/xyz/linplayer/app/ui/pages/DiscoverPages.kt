@@ -453,7 +453,7 @@ private fun PodiumCard(r: Rank, m: Modifier, open: (Rank) -> Unit) {
         r.rating?.takeIf { it > 0 }?.let { rating ->
             Spacer(Modifier.height(Sp.x2))
             Text(
-                "★ %.1f".format(rating),
+                "★ %.2f".format(rating),
                 color = c.gold,
                 style = Lp.type.metaNum.copy(fontWeight = FontWeight.SemiBold),
             )
@@ -499,7 +499,7 @@ private fun RankRow(r: Rank, open: (Rank) -> Unit) {
         r.rating?.takeIf { it > 0 }?.let { rating ->
             Spacer(Modifier.width(Sp.x10))
             Text(
-                "%.1f".format(rating),
+                "%.2f".format(rating),
                 color = c.gold,
                 style = Lp.type.bodyNum.copy(fontWeight = FontWeight.SemiBold),
             )
@@ -1070,7 +1070,7 @@ private fun CalendarRow(a: Air, now: java.time.Instant, onOpen: () -> Unit) {
         a.rating?.takeIf { it > 0 }?.let { rating ->
             Spacer(Modifier.width(Sp.x10))
             Text(
-                "%.1f".format(rating),
+                "%.2f".format(rating),
                 color = c.gold,
                 style = Lp.type.bodyNum.copy(fontWeight = FontWeight.SemiBold),
             )

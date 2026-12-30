@@ -73,7 +73,7 @@ fun wideSubOf(it: Item): String = when {
 
 fun posterSubOf(it: Item): String = listOfNotNull(
     it.year?.toString(),
-    it.rating?.takeIf { r -> r > 0 }?.let { r -> "★ %.1f".format(r) },
+    it.rating?.takeIf { r -> r > 0 }?.let { r -> "★ %.2f".format(r) },
 ).joinToString(" · ")
 
 @Composable

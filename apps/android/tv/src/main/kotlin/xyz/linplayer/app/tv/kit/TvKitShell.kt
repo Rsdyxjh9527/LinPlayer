@@ -100,7 +100,7 @@ fun Rail(
                 }
                 if (expanded) {
                     Spacer(Modifier.width(TvSp.x12))
-                    TvText("LinPlayer", tvType.title, TvC.fg, weight = TvW.semi)
+                    TvText("须尽欢", tvType.title, TvC.fg, weight = TvW.semi)
                 }
             }
             Spacer(Modifier.height(TvSp.x16))
@@ -236,7 +236,7 @@ fun TopNavBar(
                     Icon(LpIcons.play, null, Modifier.size(12.dp), tint = TvC.primaryText)
                 }
                 Spacer(Modifier.width(TvSp.x8))
-                TvText("LinPlayer", tvType.body, TvC.fg.copy(alpha = 0.92f), weight = TvW.semi)
+                TvText("须尽欢", tvType.body, TvC.fg.copy(alpha = 0.92f), weight = TvW.semi)
             }
 
             Spacer(Modifier.width(TvSp.x24))

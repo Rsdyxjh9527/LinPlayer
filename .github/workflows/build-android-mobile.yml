@@ -142,7 +142,7 @@ jobs:
         shell: bash
         run: |
           SRC="build/android/app-arm64-v8a-release.apk"
-          DST="build/android/LinPlayer-Mobile-arm64-v8a-v${{ steps.v.outputs.version }}.apk"
+          DST="build/android/须尽欢-Mobile-arm64-v8a-v${{ steps.v.outputs.version }}.apk"
           if [ ! -f "$SRC" ]; then
             echo "缺少手机安装包: $SRC"
             ls -la build/android/ || true
@@ -155,6 +155,6 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: LinPlayer-android-mobile
-          path: build/android/LinPlayer-Mobile-*.apk
+          name: xujinhuan-android-mobile
+          path: build/android/须尽欢-Mobile-*.apk
           if-no-files-found: error

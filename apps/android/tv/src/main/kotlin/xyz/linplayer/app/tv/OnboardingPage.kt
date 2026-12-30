@@ -100,7 +100,7 @@ fun OnboardingPage(embedded: Boolean) {
         busy = true; hint = null
         scope.launch {
             try {
-                app.toast("订阅内容由你自行添加,与 LinPlayer 官方无关。")
+                app.toast("订阅内容由你自行添加,与须尽欢官方无关。")
                 val pid = f.str("plugin_id") ?: ""
                 val tid = f.str("type_id") ?: ""
                 var r = app.call("source.createSources", xyz.linplayer.app.ui.pages.j("plugin_id" to pid, "type_id" to tid, "form" to pluginValues.toMap())).obj()
@@ -208,7 +208,7 @@ fun OnboardingPage(embedded: Boolean) {
                 Icon(LpIcons.play, null, Modifier.size(20.dp), tint = TvC.primaryText)
             }
             Spacer(Modifier.height(TvSp.x12))
-            TvText(if (embedded) "添加服务器" else "欢迎使用 LinPlayer", t.display, TvC.fg, weight = TvW.bold)
+            TvText(if (embedded) "添加服务器" else "欢迎使用须尽欢", t.display, TvC.fg, weight = TvW.bold)
             TvText("推荐用手机扫右边的码,不用在电视上打字", t.body, TvC.fg2)
             Spacer(Modifier.height(TvSp.x16))
             ScopeChips(listOf("Emby", "UHD", "网盘", "本机文件夹") + pluginForms.map { it.str("label") ?: "" }, kind,

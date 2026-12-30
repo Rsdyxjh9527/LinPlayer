@@ -244,7 +244,7 @@ private fun MarketTab(list: androidx.compose.foundation.lazy.LazyListState, pad:
             items(shown, key = { it.str("id") ?: "" }) { e ->
                 val bestV = bestVersion(e)
                 val tag = when {
-                    e.bool("needsUpgrade") -> "需要升级 LinPlayer"
+                    e.bool("needsUpgrade") -> "需要升级须尽欢"
                     e.str("installed")?.isNotEmpty() == true && e.str("installed") == bestV -> "已安装"
                     e.str("installed")?.isNotEmpty() == true -> "可更新"
                     else -> null
@@ -269,14 +269,14 @@ private fun MarketDetail(x: JsonObject, onClose: () -> Unit, onInstall: (String)
             Dim2(x.str("description") ?: "")
             x.strList("contributes").takeIf { it.isNotEmpty() }?.let { Dim2("贡献点:" + it.joinToString("、")) }
             if (!x.bool("officialMark")) Dim2("非官方来源:内容由第三方提供,官方不对其负责。")
-            best?.let { Dim3("最低 LinPlayer ${it.str("minAppVersion") ?: ""} · 包 ${((it.dbl("size") ?: 0.0) / 1024).toInt()} KB", maxLines = 2) }
+            best?.let { Dim3("最低须尽欢版本 ${it.str("minAppVersion") ?: ""} · 包 ${((it.dbl("size") ?: 0.0) / 1024).toInt()} KB", maxLines = 2) }
             best.str("changelog")?.takeIf { it.isNotEmpty() }?.let { Dim3("更新内容:$it", maxLines = 6) }
             Spacer(Modifier.height(Sp.x8))
             Row(horizontalArrangement = Arrangement.spacedBy(Sp.x8)) {
                 LpButton("关闭", onClose, kind = BtnKind.Secondary)
                 val v = best.str("version")
                 when {
-                    x.bool("needsUpgrade") -> LpButton("需要升级 LinPlayer", {}, enabled = false)
+                    x.bool("needsUpgrade") -> LpButton("需要升级须尽欢", {}, enabled = false)
                     v == null -> Unit
                     x.str("installed") == v -> LpButton("已安装", {}, enabled = false)
                     else -> LpButton(if (x.str("installed").isNullOrEmpty()) "安装" else "更新", { onInstall(v) })

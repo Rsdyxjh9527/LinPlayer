@@ -249,7 +249,7 @@ private fun Badge(item: Item, m: Modifier) {
                 .padding(horizontal = 6.dp, vertical = 2.dp),
         ) {
             Text(
-                String.format("%.1f", item.rating),
+                String.format("%.2f", item.rating),
                 color = BadgeGold,
                 style = BadgeTextStyle,
             )

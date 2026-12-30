@@ -716,7 +716,7 @@ fun TvRematchDialog(
                                     }
                                     val sub = listOfNotNull(
                                         c.year?.toString(),
-                                        c.rating?.let { "★ %.1f".format(it) },
+                                        c.rating?.let { "★ %.2f".format(it) },
                                         c.originalTitle.takeIf { it.isNotBlank() && it != c.title },
                                     ).joinToString(" · ")
                                     if (sub.isNotBlank()) RowText(sub, t.meta, .72f)

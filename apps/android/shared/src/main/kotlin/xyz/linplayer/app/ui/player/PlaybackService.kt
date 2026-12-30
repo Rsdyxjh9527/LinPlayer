@@ -96,14 +96,14 @@ class PlaybackService : Service() {
                             pos, if (paused) 0f else 1f,
                         ).build()
                 )
-                notify(o.str("title") ?: "LinPlayer", paused)
+                notify(o.str("title") ?: "须尽欢", paused)
             }
         }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // ★ 5 秒内必须调,否则 ANR。放在第一行,别排在任何 IO 后面
-        val title = lastNotiTitle ?: "LinPlayer"
+        val title = lastNotiTitle ?: "须尽欢"
         val paused = lastNotiPaused ?: false
         startForeground(NOTI_ID, buildNotification(title, paused))
         lastNotiTitle = title

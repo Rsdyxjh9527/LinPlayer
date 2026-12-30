@@ -12,6 +12,7 @@ import xyz.linplayer.app.ui.pages.canonicalSettingsGroup
 import xyz.linplayer.app.ui.player.OnlineSubtitleHit
 import xyz.linplayer.app.ui.player.buildOnlineSubtitleContext
 import xyz.linplayer.app.ui.player.extractDataUriBase64
+import xyz.linplayer.app.ui.player.extractJavCode
 import xyz.linplayer.app.ui.player.filterOnlineSubtitleHits
 import xyz.linplayer.app.ui.player.hasChineseSubtitleTrack
 import xyz.linplayer.app.ui.player.parseSubtitleChallenge
@@ -197,5 +198,36 @@ class OnlineSubtitlesTest {
         assertEquals(3, epCtx.episode)
         assertEquals("209867", epCtx.tmdbId)
         assertEquals(1440000L, epCtx.durationMs)
+    }
+
+    @Test
+    fun `字幕搜索自动提取番号`() {
+        assertEquals("ABP-984", extractJavCode("【ABP-984】中文标题"))
+        assertEquals("ABP-984", extractJavCode("abp_984 中文标题"))
+        assertEquals("ABP-984", extractJavCode("ABP984"))
+        assertEquals("FC2-PPV-1234567", extractJavCode("【FC2-PPV-1234567】标题"))
+        assertEquals("FC2-PPV-1234567", extractJavCode("fc2ppv1234567"))
+        assertNull(extractJavCode("沙丘2 Dune Part Two 2024"))
+        assertNull(extractJavCode("Movie 1080p H264 S01E02"))
+
+        // 搜索框里是整个标题时,主搜索词换成番号,原标题留作别名
+        val (q, aliases) = splitSubtitleQueryAndAliases("【ABP-984】中文标题")
+        assertEquals("ABP-984", q)
+        assertEquals(listOf("【ABP-984】中文标题"), aliases)
+
+        // 构造上下文时同样优先番号
+        val detail = Json.parseToJsonElement(
+            """
+            {
+              "name": "【ABP-984】中文标题",
+              "original_title": "ABP-984",
+              "type": "Movie",
+              "path": "/dav/日产系/【ABP-984】中文标题.strm"
+            }
+            """.trimIndent(),
+        ).jsonObject
+        val ctx = buildOnlineSubtitleContext(detail, "【ABP-984】中文标题", 7200.0)
+        assertEquals("ABP-984", ctx.query)
+        assertTrue(ctx.aliases.contains("【ABP-984】中文标题"))
     }
 }

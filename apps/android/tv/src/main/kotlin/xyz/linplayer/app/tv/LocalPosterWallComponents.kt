@@ -350,7 +350,7 @@ internal fun PosterWallHeroInfo(
                         Badge(kindLabel, Color(0x2AD9AE5F), TvC.acc)
                         if (rating != null && rating > 0) {
                             Text(
-                                text = "★ %.1f".format(rating),
+                                text = "★ %.2f".format(rating),
                                 color = TvC.acc,
                                 fontSize = 13.sp,
                                 fontWeight = TvW.bold,
@@ -565,7 +565,7 @@ private fun CinemaPosterCard(
                             .padding(horizontal = 5.dp, vertical = 2.dp),
                     ) {
                         Text(
-                            text = "★ %.1f".format(r),
+                            text = "★ %.2f".format(r),
                             color = TvC.acc,
                             fontSize = 10.5.sp,
                             fontWeight = TvW.bold,

@@ -405,7 +405,7 @@ private fun RankingPane(
                 // ☠ 条目**不是 Emby Item**;rating 为 null = 没人评过,不是 0 分 —— 回落副标题,不画「★ 0.0」
                 Entry(
                     o.str("title") ?: "",
-                    o.dbl("rating")?.let { "★ %.1f".format(it) } ?: o.str("subtitle").orEmpty(),
+                    o.dbl("rating")?.let { "★ %.2f".format(it) } ?: o.str("subtitle").orEmpty(),
                     o.str("image_url"),
                     (o.long("rank") ?: (i + 1).toLong()).toInt(),
                 )

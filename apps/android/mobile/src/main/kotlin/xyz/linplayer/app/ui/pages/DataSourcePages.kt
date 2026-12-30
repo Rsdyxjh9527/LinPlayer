@@ -599,7 +599,7 @@ internal fun PluginSourceFlow(pluginId: String, typeId: String, form: Map<String
     var drafts by remember { mutableStateOf<List<JsonObject>?>(null) }
     val picked = remember { mutableStateMapOf<String, Boolean>() }
     LaunchedEffect(Unit) {
-        noticeOnce(ctx, app, "subscription", "订阅内容由你自行添加,与 LinPlayer 官方无关。")
+        noticeOnce(ctx, app, "subscription", "订阅内容由你自行添加,与须尽欢官方无关。")
         runCatching { app.call("source.createSources", j("plugin_id" to pluginId, "type_id" to typeId, "form" to form)).obj() }
             .onSuccess { r ->
                 val rp = r?.get("repos").arr().mapNotNull { it.obj() }

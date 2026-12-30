@@ -239,7 +239,7 @@ fun LocalPosterDetailTv(r: TvRoute.LocalPosterDetail) {
                                         .padding(horizontal = 7.dp, vertical = 3.dp),
                                 ) {
                                     Text(
-                                        text = "★ %.1f".format(rating),
+                                        text = "★ %.2f".format(rating),
                                         color = TvC.acc,
                                         fontSize = 12.sp,
                                         fontWeight = TvW.bold,
@@ -276,7 +276,7 @@ fun LocalPosterDetailTv(r: TvRoute.LocalPosterDetail) {
                                 horizontalArrangement = Arrangement.spacedBy(TvSp.x8),
                             ) {
                                 if (rating != null) {
-                                    SpecCapsule("★ %.1f".format(rating), accent = true)
+                                    SpecCapsule("★ %.2f".format(rating), accent = true)
                                 }
                                 if (year != null) {
                                     SpecCapsule(year.toString())

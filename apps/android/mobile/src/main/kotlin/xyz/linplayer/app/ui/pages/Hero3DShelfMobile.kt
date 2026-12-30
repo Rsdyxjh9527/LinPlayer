@@ -303,7 +303,7 @@ internal fun Hero3DShelfMobile(
                         ) {
                             film.rating?.takeIf { it > 0 }?.let { r ->
                                 Text(
-                                    text = "★ %.1f".format(r),
+                                    text = "★ %.2f".format(r),
                                     color = c.gold,
                                     style = Lp.type.metaNum.copy(fontWeight = FontWeight.SemiBold),
                                 )

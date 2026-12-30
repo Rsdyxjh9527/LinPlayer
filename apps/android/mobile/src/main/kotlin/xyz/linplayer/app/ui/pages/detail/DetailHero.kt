@@ -315,7 +315,7 @@ internal fun SeriesMetaLine(
         if (rating != null) {
             if (hasBefore) MetaDot()
             Text(
-                text = "★ %.1f".format(rating),
+                text = "★ %.2f".format(rating),
                 color = c.gold,
                 style = Lp.type.metaNum.copy(fontWeight = FontWeight.SemiBold),
             )
@@ -481,7 +481,7 @@ internal fun EpisodeHero(
                 if (rating != null) {
                     if (hasBefore) MetaDot()
                     Text(
-                        text = "★ %.1f".format(rating),
+                        text = "★ %.2f".format(rating),
                         color = c.gold,
                         style = Lp.type.metaNum.copy(fontWeight = FontWeight.SemiBold),
                     )

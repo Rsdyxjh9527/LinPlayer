@@ -606,13 +606,13 @@ private fun openTvInstaller(ctx: Context, path: String): TvInstallOutcome {
             TvInstallOutcome.NeedPermission(
                 filePath = path,
                 openedSettings = true,
-                message = "请在系统设置中允许 LinPlayer「安装未知应用」，授权后返回应用将自动继续安装。",
+                message = "请在系统设置中允许须尽欢「安装未知应用」，授权后返回应用将自动继续安装。",
             )
         } else {
             TvInstallOutcome.NeedPermission(
                 filePath = path,
                 openedSettings = false,
-                message = "此设备系统未提供应用内授权页，请前往系统设置 → 安全 / 应用安装中允许 LinPlayer 安装未知应用，或使用下方安装包路径通过 U 盘 / ADB 安装。",
+                message = "此设备系统未提供应用内授权页，请前往系统设置 → 安全 / 应用安装中允许须尽欢 安装未知应用，或使用下方安装包路径通过 U 盘 / ADB 安装。",
             )
         }
     }
@@ -753,7 +753,7 @@ fun UpdateDialog(u: JsonObject, onClose: () -> Unit, onIgnored: (String) -> Unit
                     installIssue = TvInstallOutcome.NeedPermission(
                         filePath = apk,
                         openedSettings = true,
-                        message = "尚未授予「安装未知应用」权限，请先允许 LinPlayer 安装应用后再点「重试安装」。",
+                        message = "尚未授予「安装未知应用」权限，请先允许须尽欢 安装应用后再点「重试安装」。",
                     )
                 }
             }

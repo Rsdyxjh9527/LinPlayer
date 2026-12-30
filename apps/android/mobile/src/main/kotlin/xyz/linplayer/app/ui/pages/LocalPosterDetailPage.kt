@@ -325,7 +325,7 @@ fun LocalPosterDetailPage(nav: NavController, entry: NavBackStackEntry) {
                                                     .padding(horizontal = 7.dp, vertical = 2.dp),
                                             ) {
                                                 Text(
-                                                    text = "★ %.1f".format(rating),
+                                                    text = "★ %.2f".format(rating),
                                                     color = c.gold,
                                                     style = Lp.type.meta.copy(fontWeight = FontWeight.Bold),
                                                 )

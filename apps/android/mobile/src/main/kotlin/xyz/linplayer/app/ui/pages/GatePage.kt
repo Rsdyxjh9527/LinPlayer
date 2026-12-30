@@ -266,7 +266,7 @@ fun GatePage(
             ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(authUrl)))
         }.onSuccess {
             uhdHint = if (savePending) {
-                "已打开浏览器，完成授权后将自动返回 LinPlayer。"
+                "已打开浏览器，完成授权后将自动返回须尽欢。"
             } else {
                 "已打开浏览器，请登录并复制 8 位授权码回填到上方输入框。"
             }
@@ -799,7 +799,7 @@ fun GatePage(
                                         color = Lp.colors.fg,
                                         style = Lp.type.body.copy(fontWeight = FontWeight.Medium),
                                     )
-                                    Dim2("点击下方按钮后将在系统浏览器中打开授权页面，确认后自动通过 uhdnow://linplayer/auth 回调返回 LinPlayer 并完成登录。")
+                                    Dim2("点击下方按钮后将在系统浏览器中打开授权页面，确认后自动通过 uhdnow://linplayer/auth 回调返回须尽欢并完成登录。")
                                     Dim3("若部分手机浏览器拦截了自动跳转，可复制网页上显示的 8 位授权码，切到「授权码登录」填入完成登录。")
                                 }
                                 uhdHint?.let {

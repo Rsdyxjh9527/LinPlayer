@@ -56,7 +56,7 @@ import xyz.linplayer.app.ui.theme.Lp
  * 加一个样式属性在 [styleOf] 里加一行。业务在插件那边,不在这里。
  *
  * 未知组件画占位、未知属性直接忽略(D319):老宿主遇到新组件时用户看到的是
- * 「这一块需要更新 LinPlayer」,而不是整页崩掉或者一片空白。
+ * 「这一块需要更新须尽欢」,而不是整页崩掉或者一片空白。
  */
 /**
  * TV 形态开关。
@@ -277,7 +277,7 @@ private fun UnknownComponent(type: String, m: Modifier) {
         xyz.linplayer.app.core.Logs.w("插件UI", "未知组件 $type —— 这一端把它降级成了占位")
     }
     Box(m.clip(RoundedCornerShape(6.dp)).background(Lp.colors.s2).padding(horizontal = 10.dp, vertical = 6.dp)) {
-        Text("这一块需要更新 LinPlayer($type)", color = Lp.colors.fg2, fontSize = 12.sp)
+        Text("这一块需要更新须尽欢($type)", color = Lp.colors.fg2, fontSize = 12.sp)
     }
 }
 

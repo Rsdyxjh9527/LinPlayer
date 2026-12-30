@@ -1236,7 +1236,7 @@ private fun CinemaHeroCarousel(
                                 horizontalArrangement = Arrangement.spacedBy(3.dp),
                             ) {
                                 Text(
-                                    text = "★ %.1f".format(rating),
+                                    text = "★ %.2f".format(rating),
                                     color = c.gold,
                                     style = Lp.type.meta.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold),
                                 )
@@ -1420,7 +1420,7 @@ private fun CinemaPosterCard(
                         .padding(horizontal = 5.dp, vertical = 2.dp),
                 ) {
                     Text(
-                        text = "★ %.1f".format(rating),
+                        text = "★ %.2f".format(rating),
                         color = c.gold,
                         style = Lp.type.meta.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
                     )
@@ -1610,7 +1610,7 @@ private fun PosterWallEmptyGuide(
                     val dirNote = if (scanRootsCount > 0) "已选 $scanRootsCount 个目录" else "将扫描默认根目录"
                     "$dirNote。纯应用内只读索引，自动匹配 TMDB 高清海报、评分与剧集分季，边扫边出图。"
                 } else {
-                    "先选择存放电影或剧集的文件夹，LinPlayer 将以只读方式自动刮削海报墙，绝不修改任何源文件。"
+                    "先选择存放电影或剧集的文件夹，须尽欢将以只读方式自动刮削海报墙，绝不修改任何源文件。"
                 },
                 color = c.fg3,
                 style = Lp.type.meta.copy(lineHeight = 19.sp),

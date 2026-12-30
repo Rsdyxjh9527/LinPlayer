@@ -300,6 +300,33 @@ internal fun filterOnlineSubtitleHits(
     }
 }
 
+/**
+ * 从标题/文件名里提取番号(如 `【ABP-984】中文标题` → `ABP-984`)。
+ *
+ * 字幕站基本按番号索引,拿整个中文标题去搜搜不到;提取到番号就用番号当主搜索词,
+ * 原标题留作别名兜底。认三种写法:`ABP-984` / `ABP_984` / `ABP984`,
+ * 以及 FC2 系列 `FC2-PPV-1234567`。字母至少 2 个、数字至少 2 位(无分隔符时至少 3 位),
+ * 避免把 `H264`、`S01E02`、年份之类误认成番号。
+ */
+internal fun extractJavCode(text: String): String? {
+    if (text.isBlank()) return null
+    val fc2 = Regex("""(?i)(?<![A-Z0-9])FC2(?:[-_ ]?PPV)?[-_ ]?(\d{5,})(?!\d)""")
+        .find(text)
+    if (fc2 != null) {
+        return if (text.substring(fc2.range).contains("PPV", ignoreCase = true)) {
+            "FC2-PPV-${fc2.groupValues[1]}"
+        } else {
+            "FC2-${fc2.groupValues[1]}"
+        }
+    }
+    val m = Regex("""(?i)(?<![A-Z0-9])([A-Z]{2,10})[-_](\d{2,5})(?!\d)|(?<![A-Z0-9])([A-Z]{2,10})(\d{3,5})(?!\d)""")
+        .find(text) ?: return null
+    val letters = m.groupValues[1].ifEmpty { m.groupValues[3] }
+    val digits = m.groupValues[2].ifEmpty { m.groupValues[4] }
+    if (letters.isEmpty() || digits.isEmpty()) return null
+    return "${letters.uppercase()}-$digits"
+}
+
 internal fun splitSubtitleQueryAndAliases(
     rawInput: String,
     fallbackAliases: List<String> = emptyList(),
@@ -308,8 +335,12 @@ internal fun splitSubtitleQueryAndAliases(
         .map { it.trim() }
         .filter { it.isNotEmpty() }
     if (segments.isEmpty()) return "" to fallbackAliases
-    val primary = segments.first()
+    val rawPrimary = segments.first()
+    // 主搜索词里带番号就用番号搜,原标题降为别名
+    val code = extractJavCode(rawPrimary)
+    val primary = code ?: rawPrimary
     val extras = buildList<String> {
+        if (code != null && !rawPrimary.equals(code, ignoreCase = true)) add(rawPrimary)
         segments.drop(1).forEach { s ->
             if (!s.equals(primary, ignoreCase = true) && none { it.equals(s, ignoreCase = true) }) {
                 add(s)
@@ -384,7 +415,11 @@ internal fun buildOnlineSubtitleContext(
         type == "movie" -> true
         else -> true
     }
+    // 标题/文件名里有番号就用番号当主搜索词(字幕站按番号索引),原标题留作别名
+    val javCode = listOf(itemName, fileName, originalTitle, activeTitle.trim())
+        .firstNotNullOfOrNull { extractJavCode(it) }
     val query = when {
+        javCode != null -> javCode
         !isMovie && seriesName.isNotBlank() -> seriesName
         itemName.isNotBlank() -> itemName
         else -> activeTitle.trim()

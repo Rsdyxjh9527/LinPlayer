@@ -929,7 +929,7 @@ fun RematchSheet(
                             }
                             val meta = buildList {
                                 if (cand.year > 0) add(cand.year.toString())
-                                if (cand.rating > 0) add("★ %.1f".format(cand.rating))
+                                if (cand.rating > 0) add("★ %.2f".format(cand.rating))
                                 if (cand.originalTitle.isNotBlank() && cand.originalTitle != cand.title) {
                                     add(cand.originalTitle)
                                 }

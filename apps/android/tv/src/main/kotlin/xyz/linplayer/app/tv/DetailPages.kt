@@ -800,7 +800,7 @@ private fun DetailHeroStage(
                     ) {
                         d.dbl("rating")?.takeIf { it > 0 }?.let {
                             Text(
-                                text = "★ %.1f".format(it),
+                                text = "★ %.2f".format(it),
                                 style = TextStyle(
                                     color = TvC.acc,
                                     fontSize = 14.sp,

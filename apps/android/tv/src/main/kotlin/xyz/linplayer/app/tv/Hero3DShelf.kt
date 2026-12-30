@@ -395,7 +395,7 @@ fun Hero3DStage(
                         horizontalArrangement = Arrangement.Center,
                     ) {
                         film.rating?.takeIf { it > 0 }?.let {
-                            TvText("★ %.1f".format(it), tvType.meta, TvC.acc, weight = TvW.semi)
+                            TvText("★ %.2f".format(it), tvType.meta, TvC.acc, weight = TvW.semi)
                             Spacer(Modifier.width(TvSp.x8))
                         }
                         val metaLine = listOfNotNull(

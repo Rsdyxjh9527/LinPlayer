@@ -265,7 +265,7 @@ internal fun AppearancePanel() {
                 Text("字体预览", color = c.fg3, style = Lp.type.meta)
                 Spacer(Modifier.height(Sp.x4))
                 Text(
-                    text = "LinPlayer 影音画廊 · 2026",
+                    text = "须尽欢影音画廊 · 2026",
                     color = c.fg,
                     style = Lp.type.section,
                     maxLines = 1,
