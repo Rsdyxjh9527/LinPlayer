@@ -75,8 +75,9 @@ var (
 
 	// 共享动态代理连接池：供 emby / localserve / preload 等统一接入，
 	// 切换代理时自动通过 ProxyFunc 切换路由并关闭旧空闲连接。
-	sharedProxyTr *managedTransport
-	sharedMediaTr *managedTransport
+	sharedProxyTr       *managedTransport
+	sharedMediaTr       *managedTransport
+	sharedNoKeepAliveTr *managedTransport
 )
 
 // 三条道的下标。
@@ -381,6 +382,25 @@ func MediaTransport() http.RoundTripper {
 		})
 	}
 	return sharedMediaTr
+}
+
+// NoKeepAliveTransport 不复用连接的传输层。给「同 host:port 按路径分流到不同后端」
+// 的前门用:连接一旦被分到某个后端,后续请求复用这条连接就会打到错误后端(404)。
+func NoKeepAliveTransport() http.RoundTripper {
+	mu.RLock()
+	tr := sharedNoKeepAliveTr
+	mu.RUnlock()
+	if tr != nil {
+		return tr
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if sharedNoKeepAliveTr == nil {
+		sharedNoKeepAliveTr = newManagedTransport(func(t *http.Transport) {
+			t.DisableKeepAlives = true
+		})
+	}
+	return sharedNoKeepAliveTr
 }
 
 func build(ua string) *http.Client {

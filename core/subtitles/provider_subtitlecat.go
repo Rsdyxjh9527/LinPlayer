@@ -37,6 +37,13 @@ func (s *Service) subtitleCatBase() string {
 	return defaultSubtitleCatBase
 }
 
+func (s *Service) subtitleCatClient() *http.Client {
+	if secrets.StcRelayToken() != "" && s.subtitleCatBaseOverride == "" {
+		return s.relayClient
+	}
+	return s.apiClient
+}
+
 func subtitleCatHeaders() http.Header {
 	h := subHDBrowserHeaders(defaultSubtitleCatBase)
 	if tok := secrets.StcRelayToken(); tok != "" {
@@ -74,7 +81,7 @@ func (s *Service) searchSubtitleCat(ctx context.Context, query string) ([]Subtit
 		return nil, errors.New("请填写有效片名")
 	}
 	target := s.subtitleCatBase() + "/index.php?search=" + url.QueryEscape(q)
-	body, status, err := s.httpGetBytes(ctx, s.apiClient, target, subtitleCatHeaders(), 4*1024*1024)
+	body, status, err := s.httpGetBytes(ctx, s.subtitleCatClient(), target, subtitleCatHeaders(), 4*1024*1024)
 	if err != nil {
 		return nil, err
 	}
@@ -146,7 +153,7 @@ func (s *Service) expandSubtitleCat(ctx context.Context, hit SubtitleHit) ([]Sub
 	if target == "" {
 		return nil, errors.New("缺少 SubTitleCat 详情页地址")
 	}
-	body, status, err := s.httpGetBytes(ctx, s.apiClient, target, subtitleCatHeaders(), 4*1024*1024)
+	body, status, err := s.httpGetBytes(ctx, s.subtitleCatClient(), target, subtitleCatHeaders(), 4*1024*1024)
 	if err != nil {
 		return nil, err
 	}

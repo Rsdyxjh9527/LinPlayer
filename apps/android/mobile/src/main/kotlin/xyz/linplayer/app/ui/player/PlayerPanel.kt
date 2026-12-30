@@ -570,55 +570,6 @@ private fun SubtitleDrawer(
                         trailingChevron = true,
                         onClick = { pickLocalSub.launch(arrayOf("*/*")) },
                     )
-                    if (loadedOnlineSubs.isNotEmpty()) {
-                        DrawerSectionTitle("已加载在线/外挂字幕")
-                        Column(verticalArrangement = Arrangement.spacedBy(Sp.x4)) {
-                            loadedOnlineSubs.forEach { entry ->
-                                val badge = buildList {
-                                    add(if (entry.source == "local") "本地" else "在线")
-                                    add(if (entry.isSecondary) "副字幕" else "主字幕")
-                                }.joinToString(" · ")
-                                Row(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(LpRadius.card))
-                                        .background(DrawerSurface)
-                                        .padding(horizontal = Sp.x10, vertical = Sp.x8),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(Sp.x8),
-                                ) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text(
-                                            entry.title,
-                                            color = DrawerFg,
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                        Text(
-                                            badge,
-                                            color = DrawerFg2,
-                                            fontSize = 11.sp,
-                                            maxLines = 1,
-                                        )
-                                    }
-                                    WpActionPill(
-                                        label = "移除",
-                                        danger = true,
-                                        onClick = {
-                                            scope.launch {
-                                                removeLoadedSubtitle(app, exo, entry)
-                                                onOnlineSubRemoved(entry)
-                                                trackRefreshTick++
-                                                app.toast("已移除字幕：${entry.title}")
-                                            }
-                                        },
-                                    )
-                                }
-                            }
-                        }
-                    }
                     TrackPanel(
                         kind = "subtitle",
                         itemId = itemId,

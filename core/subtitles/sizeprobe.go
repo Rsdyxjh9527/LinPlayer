@@ -71,7 +71,11 @@ func (s *Service) probeSizes(ctx context.Context, hits []SubtitleHit) {
 					req.Header.Set("Authorization", "Bearer "+tok)
 				}
 			}
-			resp, err := s.apiClient.Do(req)
+			cli := s.apiClient
+			if h.Source == SourceSubtitleCat && strings.Contains(h.rawURL, ":26560/stc/") {
+				cli = s.relayClient
+			}
+			resp, err := cli.Do(req)
 			if err != nil {
 				return
 			}

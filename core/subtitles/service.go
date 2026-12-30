@@ -77,6 +77,9 @@ type Service struct {
 	apiClient *http.Client
 	jar       *cookiejar.Jar
 	jarClient *http.Client
+	// relayClient 不复用连接:中转与 Emby 同 host:port 按路径分流,
+	// 复用 Emby 的连接发中转请求会打到错误后端(404)
+	relayClient *http.Client
 
 	cacheRoot string
 
@@ -138,6 +141,7 @@ func NewService(cacheRoot string) *Service {
 		apiClient:     apiCli,
 		jar:           jar,
 		jarClient:     jarCli,
+		relayClient:   &http.Client{Transport: httpx.NoKeepAliveTransport(), Timeout: 25 * time.Second},
 		cacheRoot:     cacheRoot,
 		sessions:      make(map[string]*sessionState),
 		challenges:    make(map[string]pendingChallenge),
@@ -628,6 +632,7 @@ func (s *Service) downloadDirectHit(ctx context.Context, hit SubtitleHit, sessio
 	if hit.Source == SourceSubtitleCat {
 		if tok := secrets.StcRelayToken(); tok != "" && strings.Contains(hit.rawURL, ":26560/stc/") {
 			hdr.Set("Authorization", "Bearer "+tok)
+			cli = s.relayClient
 		}
 	}
 
