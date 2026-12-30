@@ -9,7 +9,10 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import xyz.linplayer.app.ui.pages.canonicalSettingsGroup
+import xyz.linplayer.app.ui.player.ONLINE_SUB_SOURCES
 import xyz.linplayer.app.ui.player.OnlineSubtitleHit
+import xyz.linplayer.app.ui.player.orderSourcesEnabledFirst
+import xyz.linplayer.app.ui.player.subtitleMemoryKey
 import xyz.linplayer.app.ui.player.buildOnlineSubtitleContext
 import xyz.linplayer.app.ui.player.extractDataUriBase64
 import xyz.linplayer.app.ui.player.extractJavCode
