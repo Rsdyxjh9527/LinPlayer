@@ -499,6 +499,30 @@ fun HomePage(nav: NavController) {
                 onSettings = { nav.navigate(Route.Settings) },
             )
 
+            // 右下角悬浮按钮：一键回顶 / 一键到底
+            Column(
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = Sp.x16, bottom = bottomInset + Sp.x12),
+                verticalArrangement = Arrangement.spacedBy(Sp.x8),
+            ) {
+                TopBarCapsuleIcon(
+                    icon = LpIcons.chevU,
+                    desc = "回顶",
+                    onClick = { scope.launch { list.animateScrollToItem(0) } },
+                )
+                TopBarCapsuleIcon(
+                    icon = LpIcons.chevD,
+                    desc = "到底",
+                    onClick = {
+                        scope.launch {
+                            val last = list.layoutInfo.totalItemsCount - 1
+                            if (last > 0) list.animateScrollToItem(last)
+                        }
+                    },
+                )
+            }
+
             // 窗口内服务器切换浮层（位于 LocalLpHazeState 作用域内，可实时模糊背后内容）
             ServerMenu(
                 open = pickServer,
