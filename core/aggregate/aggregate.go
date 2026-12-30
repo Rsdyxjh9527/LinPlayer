@@ -21,6 +21,9 @@ var client *emby.Client
 // ServerGroup 聚合搜索里的一组结果。
 type ServerGroup struct {
 	ServerID string `json:"server_id"`
+	// ServerURL 生效线路地址:跨服条目的图片必须按这台服拼,
+	// 拿当前活跃服务器拼会串图(两台服的条目 id 都是数字,会撞)。
+	ServerURL string `json:"server_url"`
 	// ServerName **只放服务器名**。
 	//
 	// ★ 这里曾拼成「账户名 @ 地址」。用户 2026-07-15:「聚合搜索的时候只显示
@@ -40,6 +43,7 @@ type ServerGroup struct {
 // SourceOverview 聚合视界里的一张服务器卡。
 type SourceOverview struct {
 	ServerID     string      `json:"server_id"`
+	ServerURL    string      `json:"server_url"` // 生效线路,图片按这台服拼,理由同 ServerGroup
 	ServerName   string      `json:"server_name"`
 	SourceKind   string      `json:"source_kind"`
 	IsFileBrowse bool        `json:"is_file_browse"`
@@ -87,7 +91,7 @@ func RegisterCommands(version string) {
 		for i := range c.AccountList {
 			acc := c.AccountList[i]
 			out[i] = SourceOverview{
-				ServerID: acc.Server, ServerName: acc.DisplayName(),
+				ServerID: acc.Server, ServerURL: acc.ActiveLineURL(), ServerName: acc.DisplayName(),
 				SourceKind: acc.SourceKind(), IsFileBrowse: acc.IsFileBrowse(),
 				Active: acc.Server == activeServer,
 				// 空切片不是 nil:调用方直接 .map() 拿到 null 会抛错

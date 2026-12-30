@@ -368,6 +368,7 @@ private fun AggregateRows(
                                 horizontalArrangement = Arrangement.spacedBy(TvSp.x12)) {
                                 items(embyItems, key = { "$sid.${it.id}" }) { item ->
                                     ItemPoster(item, "search.agg.$sid.${item.id}", onMenu = {},
+                                        serverUrl = g.str("server_url"),
                                         onOpen = { onOpen(Hit(item, sid)) })
                                 }
                                 itemsIndexed(srcItems, key = { idx, it -> "src:$sid.${it.str("id").orEmpty()}:$idx" }) { _, it ->

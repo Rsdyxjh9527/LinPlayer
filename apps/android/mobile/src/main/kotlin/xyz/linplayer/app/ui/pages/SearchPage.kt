@@ -492,8 +492,21 @@ fun SearchPage(nav: NavController, entry: NavBackStackEntry) {
                         else -> LpRow(
                             name,
                             Item.list(g["emby_items"]),
-                            { app.imageUrl(it.id, "Primary", 330) },
-                            { nav.navigate(Route.Detail(it.id, it.type)) },
+                            // 图片按条目所属服务器拼,拿活跃服务器拼会串图
+                            { app.imageUrlOnServer(g.str("server_url"), it.id, "Primary", 330) },
+                            { item ->
+                                // 跨服条目先切服再进详情,详情页读的是活跃服务器
+                                scope.launch {
+                                    if (sid.isNotEmpty()) {
+                                        val ok = runCatching {
+                                            app.call("account.setActiveServer", args("server_id" to sid))
+                                        }.onSuccess { app.refreshSession() }
+                                            .onFailure { app.report(it) }.isSuccess
+                                        if (!ok) return@launch
+                                    }
+                                    nav.navigate(Route.Detail(item.id, item.type))
+                                }
+                            },
                             menu = null,
                         )
                     }

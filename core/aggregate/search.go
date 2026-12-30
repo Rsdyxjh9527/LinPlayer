@@ -98,7 +98,7 @@ func searchAll(ctx context.Context, c *config.AppConfig, query string, includeEp
 	// ★ 按账号表顺序拼回去,不按谁先返回 —— 否则每次搜索服务器顺序都在跳
 	out := []ServerGroup{}
 	for _, x := range all {
-		g := ServerGroup{ServerID: x.acc.Server, ServerName: x.acc.DisplayName()}
+		g := ServerGroup{ServerID: x.acc.Server, ServerURL: x.acc.ActiveLineURL(), ServerName: x.acc.DisplayName()}
 		switch {
 		case x.err != nil:
 			// 单台失败隔离:其余照出。但**要说出来**,不能悄悄消失 —— 「没搜成」和「没有」是两回事

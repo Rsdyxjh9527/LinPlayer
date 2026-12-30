@@ -31,6 +31,7 @@ var embyClient *emby.Client
 // SearchRow 聚合搜索的一行(一个源)。
 type SearchRow struct {
 	ServerID   string      `json:"server_id"`
+	ServerURL  string      `json:"server_url,omitempty"` // Emby 生效线路,跨服图片按这台服拼
 	ServerName string      `json:"server_name"`
 	Kind       string      `json:"kind"` // emby | plugin
 	Items      []Item      `json:"items,omitempty"`
@@ -105,7 +106,7 @@ func cmdAggregateSearch(ctx context.Context, seq int64, a map[string]any) (any, 
 // searchOne 在一个源里搜;没结果返回 nil(整行不出),失败带 error(没搜成 ≠ 没有)。
 func searchOne(ctx context.Context, c *config.AppConfig, acc config.Account, q string, limit int) *SearchRow {
 	start := time.Now()
-	row := &SearchRow{ServerID: acc.Server, ServerName: acc.DisplayName()}
+	row := &SearchRow{ServerID: acc.Server, ServerURL: acc.ActiveLineURL(), ServerName: acc.DisplayName()}
 	if ps := acc.PluginSource(); ps != nil {
 		row.Kind = "plugin"
 		sctx, cancel := context.WithTimeout(ctx, searchTimeout)

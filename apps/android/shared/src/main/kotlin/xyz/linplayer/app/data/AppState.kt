@@ -176,15 +176,24 @@ class AppState(val core: CorePort, scope: CoroutineScope) {
     val isUhd: Boolean get() = _session.value?.isUhd == true
 
     fun imageUrl(itemId: String?, kind: String = "Primary", height: Int = 330): String? {
-        if (itemId.isNullOrEmpty()) return null
-        if (itemId.startsWith("http://") || itemId.startsWith("https://")) return proxiedImage(itemId, height)
         val sess = _session.value ?: return null
         if (sess.isUhd) return null
+        return imageUrlOnServer(sess.server, itemId, kind, height)
+    }
+
+    /**
+     * 指定服务器上的条目图片。聚合视界/聚合搜索的条目来自多台服,
+     * 必须按条目所属服务器拼图 —— 拿当前活跃服务器拼,两台服数字 id 一撞就串图。
+     */
+    fun imageUrlOnServer(serverUrl: String?, itemId: String?, kind: String = "Primary", height: Int = 330): String? {
+        if (itemId.isNullOrEmpty()) return null
+        if (itemId.startsWith("http://") || itemId.startsWith("https://")) return proxiedImage(itemId, height)
+        if (serverUrl.isNullOrEmpty()) return imageUrl(itemId, kind, height)
         val base = core.localBaseUrl
         if (base.isEmpty()) return null
         // Backdrop 要带序号,Primary/Logo 不带 —— 不带的话某些 fork 直接 404
         val seg = if (kind == "Backdrop") "Backdrop/0" else kind
-        val upstream = "${sess.server.trimEnd('/')}/Items/$itemId/Images/$seg?quality=90"
+        val upstream = "${serverUrl.trimEnd('/')}/Items/$itemId/Images/$seg?quality=90"
         return "$base/img?src=${Uri.encode(upstream)}&h=${ladder(height)}"
     }
 

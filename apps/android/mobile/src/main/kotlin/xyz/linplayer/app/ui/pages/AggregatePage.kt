@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
+import kotlinx.coroutines.launch
 import xyz.linplayer.app.data.Item
 import xyz.linplayer.app.data.LocalApp
 import xyz.linplayer.app.data.arr
@@ -130,10 +131,26 @@ fun AggregatePage(nav: NavController) {
                         LpRow(
                             title = "继续观看",
                             items = g.resume,
-                            imageUrl = { app.imageUrl(it.id, "Primary", 220) },
-                            onOpen = { nav.navigate(Route.Detail(it.id, it.type)) },
+                            // 图片按条目所属服务器拼:拿活跃服务器拼会串图(数字 id 跨服相撞)
+                            imageUrl = { app.imageUrlOnServer(g.serverUrl, it.id, "Primary", 220) },
+                            onOpen = { item ->
+                                // 详情页读的是活跃服务器:跨服条目先切服,成功后再进
+                                if (g.active) {
+                                    nav.navigate(Route.Detail(item.id, item.type))
+                                } else {
+                                    scope.launch {
+                                        runCatching {
+                                            app.call("account.setActiveServer", args("server_id" to g.serverId))
+                                        }.onSuccess {
+                                            app.refreshSession()
+                                            nav.navigate(Route.Detail(item.id, item.type))
+                                        }.onFailure { app.report(it) }
+                                    }
+                                }
+                            },
                             thumb = true,
-                            menu = { cardActions(app, scope, it) },
+                            // 长按菜单写的是活跃服务器,跨服条目不给,免得写错服
+                            menu = if (g.active) ({ cardActions(app, scope, it) }) else null,
                         )
                     }
                 }
@@ -210,6 +227,7 @@ private fun Shortcut(label: String, icon: ImageVector, m: Modifier, onClick: () 
 @androidx.compose.runtime.Immutable
 private data class Overview(
     val serverId: String,
+    val serverUrl: String,
     val serverName: String,
     val active: Boolean,
     val movie: Long,
@@ -225,6 +243,7 @@ private data class Overview(
             val counts = o["counts"].obj()
             return Overview(
                 serverId = o.str("server_id") ?: return null,
+                serverUrl = o.str("server_url") ?: "",
                 serverName = o.str("server_name")?.takeIf { it.isNotBlank() } ?: "服务器",
                 active = o.bool("active"),
                 movie = counts.long("movie") ?: 0,

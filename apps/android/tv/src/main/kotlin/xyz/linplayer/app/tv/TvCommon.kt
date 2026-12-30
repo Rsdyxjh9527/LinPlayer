@@ -96,12 +96,18 @@ fun ItemWide(
 fun ItemPoster(
     item: Item, key: String, onMenu: (Item) -> Unit, initial: Boolean = false, rank: Int = 0,
     w: Dp = TvDim.posterW, h: Dp = TvDim.posterH, sub: String = posterSubOf(item),
+    serverUrl: String? = null,
     onOpen: ((Item) -> Unit)? = null,
 ) {
     val app = LocalApp.current
     val nav = LocalNav.current
     CardPoster(
-        cover = { TvImage(app.itemImageUrl(item, "Primary", 330)) },
+        cover = {
+            TvImage(
+                if (serverUrl.isNullOrEmpty()) app.itemImageUrl(item, "Primary", 330)
+                else app.imageUrlOnServer(serverUrl, item.id, "Primary", 330)
+            )
+        },
         title = item.name, sub = sub, watched = item.played, unplayed = item.unplayed.toInt(), rank = rank,
         w = w, h = h, modifier = Modifier.memo(key, initial),
         onLongClick = { onMenu(item) }, onClick = { onOpen?.invoke(item) ?: openItem(nav, item) },
