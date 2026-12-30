@@ -140,17 +140,17 @@ fun DetailPage(nav: NavController, entry: NavBackStackEntry) {
     val list = rememberLazyListState()
     if (switching) EmbySwitchSource(nav, currentItemId) { switching = false }
 
-    var detail by remember { mutableStateOf<Block<JsonObject>>(Block.Loading) }
-    var versions by remember { mutableStateOf<List<Version>>(emptyList()) }
+    var detail by remember(currentItemId) { mutableStateOf<Block<JsonObject>>(Block.Loading) }
+    var versions by remember(currentItemId) { mutableStateOf<List<Version>>(emptyList()) }
     /** ☠ 「未选」是 `null` 不是 `0` —— 传了 id 核心层就走「手动指定」分支,版本正则整个被跳过。 */
     var pickedVersion by remember { mutableStateOf<String?>(null) }
-    var seasons by remember { mutableStateOf<List<Item>>(emptyList()) }
-    var curSeason by remember { mutableStateOf<Item?>(null) }
-    var episodes by remember { mutableStateOf<List<Item>>(emptyList()) }
-    var similar by remember { mutableStateOf<List<Item>>(emptyList()) }
-    var sameActor by remember { mutableStateOf<List<Item>>(emptyList()) }
+    var seasons by remember(currentItemId) { mutableStateOf<List<Item>>(emptyList()) }
+    var curSeason by remember(currentItemId) { mutableStateOf<Item?>(null) }
+    var episodes by remember(currentItemId) { mutableStateOf<List<Item>>(emptyList()) }
+    var similar by remember(currentItemId) { mutableStateOf<List<Item>>(emptyList()) }
+    var sameActor by remember(currentItemId) { mutableStateOf<List<Item>>(emptyList()) }
     var sameActorName by remember { mutableStateOf("") }
-    var people by remember { mutableStateOf<List<Person>>(emptyList()) }
+    var people by remember(currentItemId) { mutableStateOf<List<Person>>(emptyList()) }
     var favorite by remember { mutableStateOf(false) }
     var played by remember { mutableStateOf(false) }
     var audioLang by remember { mutableStateOf<String?>(null) }

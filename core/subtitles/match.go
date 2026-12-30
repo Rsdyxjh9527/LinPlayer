@@ -702,7 +702,7 @@ func EnrichHit(h *SubtitleHit, query, titles, fileName string, isMovie bool) {
 	h.LangLabel = label
 	h.LangFilters = LangFilters(label)
 	h.LangTags = LangTags(label)
-	h.ExactMatch = SameRelease(h.Title, fileName)
+	h.ExactMatch = h.ExactMatch || SameRelease(h.Title, fileName)
 	h.Heading = FormatHeading(h, query, titles)
 	h.Summary, _ = FormatSummary(h, fileName, isMovie)
 	h.DurationUnknown = isMovie && h.Action == ActionDownload && h.DurationMs <= 0

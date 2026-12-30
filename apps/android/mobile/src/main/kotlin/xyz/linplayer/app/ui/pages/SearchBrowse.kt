@@ -113,6 +113,7 @@ internal fun SearchBrowse(onOpen: (Item) -> Unit) {
     var total by remember { mutableStateOf<Long?>(null) }
     var loading by remember { mutableStateOf(true) }
     var loadingMore by remember { mutableStateOf(false) }
+    var rawFetched by remember { mutableIntStateOf(0) }
     var reloadTick by remember { mutableIntStateOf(0) }
 
     val filterKey = "$category|$sort|${genre.orEmpty()}|$region|${year ?: 0}|$reloadTick"
@@ -151,6 +152,7 @@ internal fun SearchBrowse(onOpen: (Item) -> Unit) {
         when (val r = app.block("emby.listItemsPage", args(*a.toList().toTypedArray()))) {
             is Block.Ok -> {
                 val p = Page.from(r.value)
+                rawFetched = offset + p.items.size
                 // 同一部片在分类库和精选合集各有一份,按番号去重
                 val merged = if (offset == 0) p.items else items + p.items
                 items = merged.distinctBy {
@@ -261,7 +263,7 @@ internal fun SearchBrowse(onOpen: (Item) -> Unit) {
                         }
                     }
                 }
-                if (total != null && items.size < (total ?: 0L)) {
+                if (total != null && rawFetched < (total ?: 0L)) {
                     item("more") {
                         Box(
                             Modifier.fillMaxWidth().padding(vertical = Sp.x8),
@@ -280,7 +282,7 @@ internal fun SearchBrowse(onOpen: (Item) -> Unit) {
                                     .clickable(interactionSource = src, indication = null) {
                                         if (!loadingMore) scope.launch {
                                             loadingMore = true
-                                            fetch(items.size)
+                                            fetch(rawFetched)
                                             loadingMore = false
                                         }
                                     }

@@ -33,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.exoplayer.ExoPlayer
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import xyz.linplayer.app.data.AppState
 import xyz.linplayer.app.data.ToastKind
@@ -187,6 +189,7 @@ internal fun OnlineSubtitlesTab(
                 sessionId = sessionId,
             )
             val res = runCatching { app.call("subtitles.search", req).obj() }
+            if (!isActive) return@launch
             searching = false
             res.onFailure { err ->
                 statusText = err.message ?: "搜索失败，请稍后重试"
@@ -287,9 +290,11 @@ internal fun OnlineSubtitlesTab(
         }
     }
 
+    val latestItemId by rememberUpdatedState(itemId)
     fun performDownload(hit: OnlineSubtitleHit, asSecondary: Boolean) {
         if (busyHitId != null) return
         busyHitId = hit.id
+        val forItem = itemId
         scope.launch {
             val res = runCatching {
                 app.call(
@@ -298,6 +303,7 @@ internal fun OnlineSubtitlesTab(
                 ).obj()
             }
             busyHitId = null
+            if (!isActive || latestItemId != forItem) return@launch
             res.onFailure { err ->
                 app.toast(err.message ?: "下载字幕失败", ToastKind.Error)
             }.onSuccess { obj ->

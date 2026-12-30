@@ -347,23 +347,32 @@ func (s *Service) searchAll(ctx context.Context, cfg Config, req SearchRequest, 
 	return SearchResponse{Hits: merged, Message: msg}, nil
 }
 
-func aggregateRank(h SubtitleHit) int {
-	score := 0
+func aggregateRank(h SubtitleHit) int64 {
+	var score int64
 	if h.Action != ActionDownload {
-		score += 1000
+		score += 100_000_000
 	}
 	if !h.ExactMatch {
-		score += 100
+		score += 10_000_000
 	}
 	switch {
-	case strings.Contains(h.LangLabel, "简中") && strings.Contains(h.LangLabel, "+"):
+	case strings.Contains(h.LangLabel, "简中") && !strings.Contains(h.LangLabel, "+"):
 		score += 0
 	case strings.Contains(h.LangLabel, "简中"):
-		score += 10
+		score += 1_000_000
 	case strings.Contains(h.LangLabel, "繁中") || strings.Contains(h.LangLabel, "中文"):
-		score += 20
+		score += 2_000_000
 	default:
-		score += 40
+		score += 4_000_000
+	}
+	// 时长差(分钟级)与空壳惩罚:自动匹配别挂错版本
+	if h.targetMs > 0 && h.DurationMs > 0 {
+		score += absInt64(h.DurationMs-h.targetMs) / 60_000 * 10_000
+	} else if h.Action == ActionDownload {
+		score += 50_000
+	}
+	if h.SizeBytes > 0 && h.SizeBytes < 512 {
+		score += 5_000_000
 	}
 	return score
 }

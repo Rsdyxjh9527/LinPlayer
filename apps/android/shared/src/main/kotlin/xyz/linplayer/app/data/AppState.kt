@@ -95,6 +95,8 @@ class AppState(val core: CorePort, scope: CoroutineScope) {
         // 切回来直接画缓存,不用整页封面重新加载
         if (s == null && _session.value != null) {
             PageCache.clear()
+        } else if (_session.value != null && s != null && s.server != _session.value?.server) {
+            PageCache.clearExceptHomeSnapshots()
         }
         _session.value = s
         _activeSource.value = accounts.firstOrNull { it.isActive && it.plugin != null }

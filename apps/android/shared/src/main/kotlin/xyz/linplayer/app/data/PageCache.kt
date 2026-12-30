@@ -53,6 +53,11 @@ object PageCache {
 
     /** 退登 / 换账号时整片清掉 —— 留着就是把上一个账号的内容画给下一个人看。 */
     fun clear() = synchronized(lock) { slots.clear() }
+
+    /** 切服务器:清掉页面留存防跨服串数据,只保留按服务器存的首页快照。 */
+    fun clearExceptHomeSnapshots() = synchronized(lock) {
+        slots.keys.retainAll { it.startsWith("home.snapshot.") }
+    }
 }
 
 /**

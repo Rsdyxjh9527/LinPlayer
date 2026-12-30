@@ -260,6 +260,7 @@ fun PlayerPage(nav: NavController, entry: NavBackStackEntry) {
         onDispose { w?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
     }
 
+    var playGeneration by remember { mutableIntStateOf(0) }
     // 统一的起播/切源函数（同时覆盖 mpv 与 ExoPlayer）
     suspend fun startPlayback(
         targetItemId: String,
@@ -267,8 +268,15 @@ fun PlayerPage(nav: NavController, entry: NavBackStackEntry) {
         serverId: String? = null,
         resumeSecs: Double? = null,
     ) {
+        val gen = ++playGeneration
         everMoved = false; buffering = true; position = 0.0; bufferedPosition = 0.0; duration = 0.0; openFailed = false; failReason = null
         Libass.reset()
+        // 跨服换源:先把活动服务器切过去,字幕记忆/详情才不会按旧服查
+        if (!serverId.isNullOrBlank() && serverId != app.session.value?.server) {
+            runCatching { app.call("account.setActiveServer", args("server_id" to serverId)) }
+                .onSuccess { app.refreshSession() }
+        }
+        if (gen != playGeneration) return
         runCatching {
             val a = buildMap<String, Any> {
                 put("item_id", targetItemId)
@@ -278,6 +286,7 @@ fun PlayerPage(nav: NavController, entry: NavBackStackEntry) {
                 if (resumeSecs != null && resumeSecs > 0) put("resume_secs", resumeSecs)
             }
             val r = app.call("player.play", args(*a.toList().toTypedArray())).obj()
+            if (gen != playGeneration) return@runCatching
             val url = r.str("play_url")
             if (exo != null) {
                 if (url.isNullOrBlank()) {
@@ -291,6 +300,7 @@ fun PlayerPage(nav: NavController, entry: NavBackStackEntry) {
                 }
             }
         }.onFailure {
+            if (gen != playGeneration) return@onFailure
             app.report(it)
             failReason = it.message ?: "起播失败"
             openFailed = true
