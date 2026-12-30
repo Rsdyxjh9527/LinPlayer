@@ -71,6 +71,7 @@ import xyz.linplayer.app.ui.components.ErrorState
 import xyz.linplayer.app.ui.components.LpImmersive
 import xyz.linplayer.app.ui.components.LpPill
 import xyz.linplayer.app.ui.components.LpRow
+import xyz.linplayer.app.ui.components.NetImage
 import xyz.linplayer.app.ui.components.LpSheet
 import xyz.linplayer.app.ui.components.SectionTitle
 import xyz.linplayer.app.ui.components.pressable
@@ -562,6 +563,44 @@ fun DetailPage(nav: NavController, entry: NavBackStackEntry) {
                             val ov = d.str("overview")?.takeIf { it.isNotBlank() }
                             if (ov != null) {
                                 ExpandableOverview(text = ov)
+                            }
+                        }
+                    }
+
+                    // 剧照横滑墙：Emby 多张 Backdrop，点开看大图
+                    item("stills") {
+                        val stillCount = (d.long("backdrop_count") ?: 0L).toInt()
+                        if (stillCount > 1) {
+                            var bigStill by remember(currentItemId) { mutableStateOf<Int?>(null) }
+                            Column(Modifier.fillMaxWidth()) {
+                                SectionTitle("剧照", Modifier.padding(horizontal = Sp.x16))
+                                LazyRow(
+                                    contentPadding = PaddingValues(horizontal = Sp.x16),
+                                    horizontalArrangement = Arrangement.spacedBy(Sp.x8),
+                                ) {
+                                    items(stillCount) { idx ->
+                                        NetImage(
+                                            app.backdropUrl(currentItemId, idx, 330),
+                                            "剧照 ${idx + 1}",
+                                            Modifier.size(220.dp, 124.dp)
+                                                .clip(RoundedCornerShape(LpRadius.card))
+                                                .pressable { bigStill = idx },
+                                            corner = LpRadius.card,
+                                        )
+                                    }
+                                }
+                            }
+                            bigStill?.let { idx ->
+                                androidx.compose.ui.window.Dialog(onDismissRequest = { bigStill = null }) {
+                                    NetImage(
+                                        app.backdropUrl(currentItemId, idx, 1080),
+                                        "剧照 ${idx + 1}",
+                                        Modifier.fillMaxWidth()
+                                            .clip(RoundedCornerShape(LpRadius.card))
+                                            .pressable { bigStill = null },
+                                        corner = LpRadius.card,
+                                    )
+                                }
                             }
                         }
                     }

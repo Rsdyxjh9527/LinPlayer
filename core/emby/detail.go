@@ -52,6 +52,7 @@ type ItemDetail struct {
 	// ★ 背景图在 **BackdropImageTags 数组**里,不在 ImageTags 里。
 	//   写成 ImageTags["Backdrop"] 永远是 false —— 详情页就永远没有大图。
 	HasBackdrop bool `json:"has_backdrop"`
+	BackdropCount int `json:"backdrop_count"`
 	IsFavorite  bool `json:"is_favorite"`
 	// Played 看完标记。**详情页的「标为已看」要回显它** —— 缺了它按钮永远是「未看」态,
 	// 点一下变已看、重进又变回未看,而且一句错都不报。
@@ -250,8 +251,10 @@ func (c *Client) Detail(ctx context.Context, s *Session, itemID string, withChil
 
 	// ★ 背景图看 **BackdropImageTags 数组非空**,不是 ImageTags
 	hasBackdrop := false
+	backdropCount := 0
 	if arr, ok := j["BackdropImageTags"].([]any); ok {
-		hasBackdrop = len(arr) > 0
+		backdropCount = len(arr)
+		hasBackdrop = backdropCount > 0
 	}
 	_, hasPrimary := jmap(j, "ImageTags")["Primary"]
 
@@ -344,6 +347,7 @@ func (c *Client) Detail(ctx context.Context, s *Session, itemID string, withChil
 		ResumeSecs:    float64(jint64or0(ud, "PlaybackPositionTicks")) / 1e7,
 		HasPrimary:    hasPrimary,
 		HasBackdrop:   hasBackdrop,
+		BackdropCount: backdropCount,
 		IsFavorite:    jbool(ud, "IsFavorite"),
 		Played:        jbool(ud, "Played"),
 		SeasonID:      jstrPtr(j, "SeasonId"),

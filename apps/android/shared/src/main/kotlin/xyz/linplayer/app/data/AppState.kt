@@ -201,6 +201,16 @@ class AppState(val core: CorePort, scope: CoroutineScope) {
     }
 
     /** 条目图片地址：UHD 优先走核心层回填的 logo_url / backdrop_url / poster_url，Emby 自动回落 /Items/{id}/Images/...。 */
+    /** 第 index 张剧照(Backdrop)。剧照墙用;越界由服务端 404,调用方按 backdrop_count 控制。 */
+    fun backdropUrl(itemId: String?, index: Int, height: Int = 330): String? {
+        val sess = _session.value ?: return null
+        if (sess.isUhd || itemId.isNullOrEmpty()) return null
+        val base = core.localBaseUrl
+        if (base.isEmpty()) return null
+        val upstream = "${sess.server.trimEnd('/')}/Items/$itemId/Images/Backdrop/$index?quality=90"
+        return "$base/img?src=${Uri.encode(upstream)}&h=${ladder(height)}"
+    }
+
     fun itemImageUrl(item: Item, kind: String = "Primary", height: Int = 330): String? = when (kind) {
         "Logo" -> item.logoUrl?.takeIf { it.isNotEmpty() }?.let { proxiedImage(it, height) }
             ?: imageUrl(item.id, "Logo", height)
