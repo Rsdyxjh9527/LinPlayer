@@ -233,7 +233,7 @@ internal fun SearchBrowse(onOpen: (Item) -> Unit) {
             else -> LazyColumn(
                 Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
-                    start = Sp.x16, end = Sp.x16, top = Sp.x8, bottom = Sp.x24,
+                    start = Sp.x16, end = Sp.x16, top = Sp.x8, bottom = Sp.x26,
                 ),
                 verticalArrangement = Arrangement.spacedBy(Sp.x12),
             ) {
