@@ -307,11 +307,11 @@ fun LpTabBar(
                     onClick = { select(1) },
                 )
                 Tab(
-                    label = "收藏",
-                    icon = if (current == 2) LpIcons.heartOn else LpIcons.heart,
+                    label = "设置",
+                    icon = LpIcons.settings,
                     on = current == 2,
                     m = Modifier.weight(1f),
-                    badge = badge("favorites"),
+                    badge = badge("settings"),
                     onClick = { select(2) },
                 )
             }

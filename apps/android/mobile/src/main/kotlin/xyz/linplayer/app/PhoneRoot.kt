@@ -196,7 +196,7 @@ private fun MainShell() {
     val tab = when {
         route.endsWith("Home") -> 0
         route.endsWith("Aggregate") -> 1
-        route.endsWith("Favorites") -> 2
+        route.endsWith("Settings") -> 2
         else -> -1
     }
 
@@ -246,7 +246,7 @@ private fun MainShell() {
 
     fun isTopTabRoute(r: String?): Boolean {
         val s = r.orEmpty()
-        return s.endsWith("Home") || s.endsWith("Aggregate") || s.endsWith("Favorites")
+        return s.endsWith("Home") || s.endsWith("Aggregate") || s.endsWith("Settings")
     }
 
     CompositionLocalProvider(
@@ -379,7 +379,7 @@ private fun MainShell() {
                             current = tab,
                             onReselect = { tabReselect.tryEmit(it) },
                         ) {
-                            nav.switchTab(when (it) { 0 -> Route.Home; 1 -> Route.Aggregate; else -> Route.Favorites })
+                            nav.switchTab(when (it) { 0 -> Route.Home; 1 -> Route.Aggregate; else -> Route.Settings })
                         }
                     }
                     WatchPartySystemNotifier(nav = nav)
