@@ -190,10 +190,10 @@ func (s *Service) saveCookies() error {
 	return os.Rename(tmp, s.cookiesFilePath())
 }
 
-// SourceStatuses 返回全部 6 个字幕源的当前配置与验证状态。
+// SourceStatuses 返回全部 7 个字幕源的当前配置与验证状态。
 func (s *Service) SourceStatuses(cfg Config) []SourceStatus {
-	out := make([]SourceStatus, 0, 6)
-	for _, id := range []string{SourceXunlei, SourceAssrt, SourceOpenSubtitles, SourceShooter, SourceSubHD, SourceZimuku} {
+	out := make([]SourceStatus, 0, 7)
+	for _, id := range []string{SourceXunlei, SourceAssrt, SourceOpenSubtitles, SourceSubtitleCat, SourceShooter, SourceSubHD, SourceZimuku} {
 		out = append(out, s.sourceStatus(id, cfg))
 	}
 	return out
@@ -233,6 +233,9 @@ func (s *Service) sourceStatus(id string, cfg Config) SourceStatus {
 		if !st.Configured {
 			st.Message = "需配置免费 Api-Key 后使用"
 		}
+	case SourceSubtitleCat:
+		st.Name = "SubTitleCat"
+		st.Message = "中文字幕多为机翻,展开后只保留中文"
 	case SourceShooter:
 		st.Name = "射手网 (本地哈希)"
 		st.Message = "仅本地视频文件自动可用"

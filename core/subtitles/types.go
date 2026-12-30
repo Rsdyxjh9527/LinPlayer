@@ -15,6 +15,7 @@ const (
 	SourceShooter       = "shooter"
 	SourceSubHD         = "subhd"
 	SourceZimuku        = "zimuku"
+	SourceSubtitleCat   = "subtitlecat"
 
 	ActionDownload = "download"
 	ActionExpand   = "expand"

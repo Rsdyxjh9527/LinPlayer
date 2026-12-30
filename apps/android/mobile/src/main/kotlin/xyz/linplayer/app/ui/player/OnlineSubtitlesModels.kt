@@ -42,6 +42,7 @@ internal val ONLINE_SUB_SOURCES = listOf(
     OnlineSubSourceOption("assrt", "伪射手"),
     OnlineSubSourceOption("opensubtitles", "OpenSubtitles"),
     OnlineSubSourceOption("subhd", "SubHD"),
+    OnlineSubSourceOption("subtitlecat", "SubTitleCat"),
     OnlineSubSourceOption("zimuku", "字幕库"),
     OnlineSubSourceOption("shooter", "射手哈希", localOnly = true),
 )

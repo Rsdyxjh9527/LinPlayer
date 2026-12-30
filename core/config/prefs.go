@@ -641,6 +641,7 @@ var KnownOnlineSubSources = []string{
 	"xunlei",
 	"assrt",
 	"opensubtitles",
+	"subtitlecat",
 	"shooter",
 	"subhd",
 	"zimuku",
@@ -684,6 +685,19 @@ func (o OnlineSubPrefs) Clamped() OnlineSubPrefs {
 			}
 		}
 		out.EnabledSources = cleaned
+		// 新增字幕源迁移:旧版 6 源全开的用户自动带上 SubTitleCat,自定义过的尊重原样
+		if len(cleaned) == 6 && !seen["subtitlecat"] {
+			allOld := true
+			for _, old := range []string{"xunlei", "assrt", "opensubtitles", "shooter", "subhd", "zimuku"} {
+				if !seen[old] {
+					allOld = false
+					break
+				}
+			}
+			if allOld {
+				out.EnabledSources = append(out.EnabledSources, "subtitlecat")
+			}
+		}
 	}
 	out.AssrtToken = strings.TrimSpace(out.AssrtToken)
 	out.OpenSubtitlesAPIKey = strings.TrimSpace(out.OpenSubtitlesAPIKey)

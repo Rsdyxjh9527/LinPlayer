@@ -710,6 +710,10 @@ func EnrichHit(h *SubtitleHit, query, titles, fileName string, isMovie bool) {
 
 // FormatHeading 生成卡片主标题（如 "S01E02  示例剧集" 或 "第 02 集  示例剧集"）。
 func FormatHeading(h *SubtitleHit, query, titles string) string {
+	// 番号搜索时卡片标题显示字幕文件真实名字,不拿搜索词冒充
+	if ExtractJavCode(query) != "" && strings.TrimSpace(h.Title) != "" {
+		return h.Title
+	}
 	title, _, _ := ParseQuery(query, false)
 	if title == "" {
 		title = h.Title
@@ -767,4 +771,75 @@ func absInt64(v int64) int64 {
 		return -v
 	}
 	return v
+}
+
+// ── 番号严格匹配 ─────────────────────────────────────────────────────────────
+//
+// 按番号搜索时,字幕源会返回一堆名字里根本没有该番号的结果(甚至把搜索词
+// 当标题展示),下载下来内容牛头不对马嘴。番号模式下只保留标题里带同一番号
+// 的结果,哈希精确匹配(ExactMatch)的除外。
+
+var (
+	reJavCodeFC2 = regexp.MustCompile(`(?i)(?:^|[^a-z0-9])fc2(?:[-_ ]?ppv)?[-_ ]?(\d{5,})(?:[^\d]|$)`)
+	reJavCode    = regexp.MustCompile(`(?i)(?:^|[^a-z0-9])([a-z]{2,10})[-_](\d{2,5})(?:[^\d]|$)|(?:^|[^a-z0-9])([a-z]{2,10})(\d{3,5})(?:[^\d]|$)`)
+)
+
+// ExtractJavCodes 提取文本中全部番号并归一化(如 abp_984 / ABP984 → ABP-984)。
+func ExtractJavCodes(text string) []string {
+	var out []string
+	seen := make(map[string]bool)
+	add := func(code string) {
+		if code != "" && !seen[code] {
+			seen[code] = true
+			out = append(out, code)
+		}
+	}
+	for _, m := range reJavCodeFC2.FindAllStringSubmatch(text, -1) {
+		if strings.Contains(strings.ToUpper(m[0]), "PPV") {
+			add("FC2-PPV-" + m[1])
+		} else {
+			add("FC2-" + m[1])
+		}
+	}
+	for _, m := range reJavCode.FindAllStringSubmatch(text, -1) {
+		letters, digits := m[1], m[2]
+		if letters == "" {
+			letters, digits = m[3], m[4]
+		}
+		if letters == "" || digits == "" {
+			continue
+		}
+		add(strings.ToUpper(letters) + "-" + digits)
+	}
+	return out
+}
+
+// ExtractJavCode 提取文本中的第一个番号,没有返回空串。
+func ExtractJavCode(text string) string {
+	codes := ExtractJavCodes(text)
+	if len(codes) == 0 {
+		return ""
+	}
+	return codes[0]
+}
+
+// FilterByJavCode 番号模式严格过滤:只留标题带同一番号或哈希精确匹配的结果。
+func FilterByJavCode(hits []SubtitleHit, code string) []SubtitleHit {
+	if code == "" {
+		return hits
+	}
+	out := make([]SubtitleHit, 0, len(hits))
+	for _, h := range hits {
+		if h.ExactMatch {
+			out = append(out, h)
+			continue
+		}
+		for _, c := range ExtractJavCodes(h.Title) {
+			if c == code {
+				out = append(out, h)
+				break
+			}
+		}
+	}
+	return out
 }

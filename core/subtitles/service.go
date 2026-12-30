@@ -93,14 +93,15 @@ type Service struct {
 	idSeq atomic.Uint64
 
 	// 测试注入钩子（生产为空，走默认上游地址）。
-	xunleiSearchBase      string
-	xunleiCIDBase         string
-	xunleiAllowedHost     string
-	assrtBase             string
-	openSubtitlesBase     string
-	shooterURL            string
-	subHDMirrorsOverride  []string
-	zimukuMirrorsOverride []string
+	xunleiSearchBase        string
+	xunleiCIDBase           string
+	xunleiAllowedHost       string
+	assrtBase               string
+	openSubtitlesBase       string
+	shooterURL              string
+	subHDMirrorsOverride    []string
+	zimukuMirrorsOverride   []string
+	subtitleCatBaseOverride string
 }
 
 var (
@@ -280,6 +281,9 @@ func (s *Service) searchAll(ctx context.Context, cfg Config, req SearchRequest, 
 	if s.isSourceEnabled(cfg, SourceOpenSubtitles) && strings.TrimSpace(cfg.OpenSubtitlesAPIKey) != "" {
 		targets = append(targets, SourceOpenSubtitles)
 	}
+	if s.isSourceEnabled(cfg, SourceSubtitleCat) {
+		targets = append(targets, SourceSubtitleCat)
+	}
 	if s.isSourceEnabled(cfg, SourceShooter) && strings.TrimSpace(req.LocalPath) != "" && !strings.Contains(req.LocalPath, "://") {
 		targets = append(targets, SourceShooter)
 	}
@@ -385,12 +389,18 @@ func (s *Service) searchSingle(ctx context.Context, cfg Config, source string, r
 		rawHits, err = s.searchSubHD(ctx, cfg, primaryQuery)
 	case SourceZimuku:
 		rawHits, challenge, err = s.searchZimuku(ctx, cfg, primaryQuery, req.SessionID)
+	case SourceSubtitleCat:
+		rawHits, err = s.searchSubtitleCat(ctx, primaryQuery)
 	default:
 		return SearchResponse{Hits: []SubtitleHit{}}, fmt.Errorf("未知字幕源: %s", source)
 	}
 
 	if challenge != nil {
 		return SearchResponse{Hits: []SubtitleHit{}, Challenge: challenge, Message: challenge.Hint}, nil
+	}
+	// 番号搜索严格过滤:标题不带同一番号的结果一律丢弃,宁缺毋滥
+	if code := ExtractJavCode(primaryQuery); code != "" {
+		rawHits = FilterByJavCode(rawHits, code)
 	}
 	if len(rawHits) == 0 && err != nil {
 		return SearchResponse{Hits: []SubtitleHit{}, Message: err.Error()}, err
@@ -482,6 +492,8 @@ func (s *Service) Expand(ctx context.Context, cfg Config, req ExpandRequest) (Ex
 		children, err = s.expandSubHD(ctx, cfg, hit)
 	case SourceZimuku:
 		children, challenge, err = s.expandZimuku(ctx, cfg, hit, sid)
+	case SourceSubtitleCat:
+		children, err = s.expandSubtitleCat(ctx, hit)
 	default:
 		return ExpandResponse{Hits: []SubtitleHit{}}, fmt.Errorf("字幕源 %s 不支持展开操作", src)
 	}

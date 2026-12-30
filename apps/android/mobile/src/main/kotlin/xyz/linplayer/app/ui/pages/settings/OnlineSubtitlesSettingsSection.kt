@@ -71,7 +71,7 @@ internal fun OnlineSubtitlesSettingsEntryCard(onClick: () -> Unit) {
         SettingsRow(
             label = "在线字幕源与前置验证",
             icon = LpIcons.sub,
-            sub = "管理 6 大字幕源开关、SubHD/字幕库提前验证、Token 与镜像地址",
+            sub = "管理 7 大字幕源开关、SubHD/字幕库提前验证、Token 与镜像地址",
             value = summary,
             arrow = true,
             onClick = onClick,
@@ -185,6 +185,7 @@ internal fun OnlineSubtitlesSettingsPanel() {
             OnlineSubtitleSourceStatus("xunlei", "迅雷字幕库", "xunlei" in enabledSources, false, "none", 0L, true, "", ""),
             OnlineSubtitleSourceStatus("assrt", "伪射手 (Assrt)", "assrt" in enabledSources, false, "none", 0L, true, "", ""),
             OnlineSubtitleSourceStatus("opensubtitles", "OpenSubtitles", "opensubtitles" in enabledSources, false, "none", 0L, osApiKey.isNotBlank(), "", ""),
+            OnlineSubtitleSourceStatus("subtitlecat", "SubTitleCat", "subtitlecat" in enabledSources, false, "none", 0L, true, "", ""),
             OnlineSubtitleSourceStatus("shooter", "射手网 (本地哈希)", "shooter" in enabledSources, false, "none", 0L, true, "", ""),
             OnlineSubtitleSourceStatus("subhd", "SubHD", "subhd" in enabledSources, true, "unverified", 0L, true, "", ""),
             OnlineSubtitleSourceStatus("zimuku", "字幕库 (Zimuku)", "zimuku" in enabledSources, true, "unverified", 0L, true, "", ""),

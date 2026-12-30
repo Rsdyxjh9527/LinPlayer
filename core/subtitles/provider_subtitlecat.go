@@ -1,0 +1,193 @@
+package subtitles
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/url"
+	"path"
+	"regexp"
+	"strings"
+)
+
+// SubTitleCat 字幕源:subtitlecat.com 网页搜索 + 详情页多语种字幕文件。
+// 中文字幕多为机翻(zh-CN / zh-TW),展开时只保留中文,没有中文才返回全部语种。
+
+const defaultSubtitleCatBase = "https://subtitlecat.com"
+
+var (
+	reSubtitleCatEntry = regexp.MustCompile(`(?is)<a[^>]+href=["']((?:https?://(?:www\.)?subtitlecat\.com)?/?subs/[^"']+\.html)["'][^>]*>(.*?)</a>`)
+	reSubtitleCatFile  = regexp.MustCompile(`(?is)<a[^>]+href=["']((?:https?://(?:www\.)?subtitlecat\.com)?/?subs/[^"']+\.(?:srt|ass|ssa|vtt|sub))["'][^>]*>`)
+)
+
+func (s *Service) subtitleCatBase() string {
+	if s.subtitleCatBaseOverride != "" {
+		return strings.TrimRight(s.subtitleCatBaseOverride, "/")
+	}
+	return defaultSubtitleCatBase
+}
+
+func (s *Service) resolveSubtitleCatURL(raw string) (string, bool) {
+	base, err := url.Parse(s.subtitleCatBase() + "/")
+	if err != nil {
+		return "", false
+	}
+	u, err := base.Parse(raw)
+	if err != nil || u.User != nil {
+		return "", false
+	}
+	host := strings.ToLower(u.Hostname())
+	if s.subtitleCatBaseOverride == "" && host != "subtitlecat.com" && host != "www.subtitlecat.com" {
+		return "", false
+	}
+	if u.Scheme != "https" && s.subtitleCatBaseOverride == "" {
+		return "", false
+	}
+	return u.String(), true
+}
+
+func (s *Service) searchSubtitleCat(ctx context.Context, query string) ([]SubtitleHit, error) {
+	q := strings.TrimSpace(query)
+	if q == "" {
+		return nil, errors.New("请填写有效片名")
+	}
+	target := s.subtitleCatBase() + "/index.php?search=" + url.QueryEscape(q)
+	body, status, err := s.httpGetBytes(ctx, s.apiClient, target, subHDBrowserHeaders(s.subtitleCatBase()), 4*1024*1024)
+	if err != nil {
+		return nil, err
+	}
+	if status < 200 || status >= 300 {
+		return nil, fmt.Errorf("SubTitleCat 搜索失败 (HTTP %d)", status)
+	}
+	return s.parseSubtitleCatSearch(string(body), q, target), nil
+}
+
+func (s *Service) parseSubtitleCatSearch(page, query, referer string) []SubtitleHit {
+	var hits []SubtitleHit
+	seen := make(map[string]bool)
+	qNorm := normKey(query)
+	for _, m := range reSubtitleCatEntry.FindAllStringSubmatch(page, -1) {
+		href, ok := s.resolveSubtitleCatURL(m[1])
+		if !ok || seen[href] {
+			continue
+		}
+		title := stripHTMLText(m[2])
+		if title == "" {
+			continue
+		}
+		// 搜索页会混入无关推荐,只留标题与搜索词相关(去分隔符后包含)的条目
+		if qNorm != "" && !strings.Contains(normKey(title), qNorm) {
+			continue
+		}
+		seen[href] = true
+		hits = append(hits, SubtitleHit{
+			Source:  SourceSubtitleCat,
+			Title:   title,
+			Ext:     "expand",
+			Action:  ActionExpand,
+			Group:   "SubTitleCat",
+			rawURL:  href,
+			referer: referer,
+		})
+		if len(hits) >= 30 {
+			break
+		}
+	}
+	return hits
+}
+
+func subtitleCatLang(fileName string) (label string, isChinese bool) {
+	stem := strings.ToLower(fileName)
+	if dot := strings.LastIndexByte(stem, '.'); dot > 0 {
+		stem = stem[:dot]
+	}
+	switch {
+	case strings.HasSuffix(stem, "-zh-cn") || strings.HasSuffix(stem, "-zh") || strings.Contains(stem, "chinese"):
+		return "简中", true
+	case strings.HasSuffix(stem, "-zh-tw") || strings.HasSuffix(stem, "-zh-hk"):
+		return "繁中", true
+	case strings.HasSuffix(stem, "-en"):
+		return "英语", false
+	case strings.HasSuffix(stem, "-ja"):
+		return "日语", false
+	case strings.HasSuffix(stem, "-ko"):
+		return "韩语", false
+	}
+	if i := strings.LastIndexByte(stem, '-'); i >= 0 && len(stem)-i <= 6 {
+		return stem[i+1:], false
+	}
+	return "", false
+}
+
+func (s *Service) expandSubtitleCat(ctx context.Context, hit SubtitleHit) ([]SubtitleHit, error) {
+	target := hit.rawURL
+	if target == "" {
+		return nil, errors.New("缺少 SubTitleCat 详情页地址")
+	}
+	body, status, err := s.httpGetBytes(ctx, s.apiClient, target, subHDBrowserHeaders(s.subtitleCatBase()), 4*1024*1024)
+	if err != nil {
+		return nil, err
+	}
+	if status < 200 || status >= 300 {
+		return nil, fmt.Errorf("SubTitleCat 详情页请求失败 (HTTP %d)", status)
+	}
+	return s.parseSubtitleCatDetail(string(body), hit, target), nil
+}
+
+func (s *Service) parseSubtitleCatDetail(page string, hit SubtitleHit, referer string) []SubtitleHit {
+	var all, chinese []SubtitleHit
+	seen := make(map[string]bool)
+	for _, m := range reSubtitleCatFile.FindAllStringSubmatch(page, -1) {
+		href, ok := s.resolveSubtitleCatURL(m[1])
+		if !ok || seen[href] {
+			continue
+		}
+		seen[href] = true
+		u, err := url.Parse(href)
+		if err != nil {
+			continue
+		}
+		name, _ := url.PathUnescape(path.Base(u.Path))
+		if name == "" || name == "." || name == "/" {
+			continue
+		}
+		lang, isZh := subtitleCatLang(name)
+		child := SubtitleHit{
+			Source:   SourceSubtitleCat,
+			Title:    name,
+			Lang:     lang,
+			Ext:      DetectSubtitleExt(name, nil),
+			Action:   ActionDownload,
+			Group:    "SubTitleCat",
+			rawURL:   href,
+			referer:  referer,
+			season:   hit.season,
+			episode:  hit.episode,
+			titles:   hit.titles,
+			fileName: hit.fileName,
+		}
+		if child.Ext == "" {
+			child.Ext = "srt"
+		}
+		all = append(all, child)
+		if isZh {
+			chinese = append(chinese, child)
+		}
+	}
+	// 有中文字幕就只给中文(简中在前),没有才退回全部语种
+	if len(chinese) > 0 {
+		var ordered []SubtitleHit
+		for _, h := range chinese {
+			if h.Lang == "简中" {
+				ordered = append(ordered, h)
+			}
+		}
+		for _, h := range chinese {
+			if h.Lang != "简中" {
+				ordered = append(ordered, h)
+			}
+		}
+		return ordered
+	}
+	return all
+}

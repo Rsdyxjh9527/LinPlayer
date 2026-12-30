@@ -851,10 +851,64 @@ func TestAllSixProvidersWithMockServers(t *testing.T) {
 }
 
 func TestOnlineSubPrefsBackwardCompat(t *testing.T) {
-	// 旧 config.json 没有 online_sub 字段时应返回默认 6 源且 auto_suggest_zh=false。
+	// 旧 config.json 没有 online_sub 字段时应返回默认 7 源且 auto_suggest_zh=false。
 	p := config.ParsePrefs([]byte(`{"sub_enabled":true}`))
 	osPrefs := p.OnlineSubOf()
-	if len(osPrefs.EnabledSources) != 6 || osPrefs.AutoSuggestZh {
+	if len(osPrefs.EnabledSources) != 7 || osPrefs.AutoSuggestZh {
 		t.Fatalf("unexpected default OnlineSubPrefs: %+v", osPrefs)
+	}
+}
+
+func TestJavCodeStrictFilter(t *testing.T) {
+	if got := ExtractJavCode("【ABP-984】中文标题"); got != "ABP-984" {
+		t.Fatalf("got %q", got)
+	}
+	if got := ExtractJavCode("fc2ppv1234567"); got != "FC2-PPV-1234567" {
+		t.Fatalf("got %q", got)
+	}
+	if got := ExtractJavCode("沙丘2 Dune 2024 1080p H264"); got != "" {
+		t.Fatalf("got %q, want empty", got)
+	}
+	hits := []SubtitleHit{
+		{Title: "STARS-435.srt", Action: ActionDownload},
+		{Title: "stars_435.chs.srt", Action: ActionDownload},
+		{Title: "STARS-436.srt", Action: ActionDownload},
+		{Title: "某部中文标题字幕.srt", Action: ActionDownload},
+		{Title: "95B8F5E98633F847AE68748AE90A21DB2E65FD60.srt", Action: ActionDownload},
+		{Title: "hash.srt", Action: ActionDownload, ExactMatch: true},
+	}
+	got := FilterByJavCode(hits, "STARS-435")
+	if len(got) != 3 {
+		t.Fatalf("got %d hits: %v", len(got), got)
+	}
+	// 番号搜索时标题显示真实文件名,不拿搜索词冒充
+	h := SubtitleHit{Title: "STARS-435.chs.srt", Action: ActionDownload}
+	if heading := FormatHeading(&h, "STARS-435", "STARS-435"); heading != "STARS-435.chs.srt" {
+		t.Fatalf("heading = %q", heading)
+	}
+}
+
+func TestSubtitleCatParse(t *testing.T) {
+	svc := NewService(t.TempDir())
+	searchPage := `<table class="sub-table">
+<tr><td><a href="subs/310/STARS-435.html">STARS-435</a></td><td>50 languages</td></tr>
+<tr><td><a href="subs/950/STARS-435-SUB%20proper%20timing-en.html">STARS-435-SUB [English Subtitle] proper timing-en</a></td></tr>
+<tr><td><a href="subs/1/Other-Movie.html">Other Movie</a></td></tr>
+</table>`
+	hits := svc.parseSubtitleCatSearch(searchPage, "STARS-435", "https://subtitlecat.com/index.php?search=STARS-435")
+	if len(hits) != 2 || hits[0].Action != ActionExpand || hits[0].rawURL != "https://subtitlecat.com/subs/310/STARS-435.html" {
+		t.Fatalf("search hits = %+v", hits)
+	}
+	detailPage := `
+<a href="/subs/310/STARS-435-en.srt">Download</a>
+<a href="/subs/311/STARS-435-zh-CN.srt">Download</a>
+<a href="/subs/357/STARS-435-zh-TW.srt">Download</a>
+<a href="/subs/310/STARS-435-ja.srt">Download</a>`
+	children := svc.parseSubtitleCatDetail(detailPage, hits[0], hits[0].rawURL)
+	if len(children) != 2 || children[0].Lang != "简中" || children[1].Lang != "繁中" {
+		t.Fatalf("detail children = %+v", children)
+	}
+	if children[0].rawURL != "https://subtitlecat.com/subs/311/STARS-435-zh-CN.srt" || children[0].Ext != "srt" {
+		t.Fatalf("child = %+v", children[0])
 	}
 }
