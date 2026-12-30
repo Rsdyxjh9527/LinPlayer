@@ -499,25 +499,24 @@ fun HomePage(nav: NavController) {
                 onSettings = { nav.navigate(Route.Settings) },
             )
 
-            // 右下角悬浮按钮：一键回顶 / 一键到底
-            Column(
+            // 右下角悬浮按钮：一个钮，顶部时一键到底、其余位置一键回顶
+            val atTop = list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset < 400
+            Box(
                 Modifier
                     .align(Alignment.BottomEnd)
                     .padding(end = Sp.x16, bottom = bottomInset + Sp.x12),
-                verticalArrangement = Arrangement.spacedBy(Sp.x8),
             ) {
                 TopBarCapsuleIcon(
-                    icon = LpIcons.chevU,
-                    desc = "回顶",
-                    onClick = { scope.launch { list.animateScrollToItem(0) } },
-                )
-                TopBarCapsuleIcon(
-                    icon = LpIcons.chevD,
-                    desc = "到底",
+                    icon = if (atTop) LpIcons.chevD else LpIcons.chevU,
+                    desc = if (atTop) "到底" else "回顶",
                     onClick = {
                         scope.launch {
-                            val last = list.layoutInfo.totalItemsCount - 1
-                            if (last > 0) list.animateScrollToItem(last)
+                            if (atTop) {
+                                val last = list.layoutInfo.totalItemsCount - 1
+                                if (last > 0) list.animateScrollToItem(last)
+                            } else {
+                                list.animateScrollToItem(0)
+                            }
                         }
                     },
                 )
