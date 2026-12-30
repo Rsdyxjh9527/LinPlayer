@@ -151,7 +151,11 @@ internal fun SearchBrowse(onOpen: (Item) -> Unit) {
         when (val r = app.block("emby.listItemsPage", args(*a.toList().toTypedArray()))) {
             is Block.Ok -> {
                 val p = Page.from(r.value)
-                items = if (offset == 0) p.items else items + p.items
+                // 同一部片在分类库和精选合集各有一份,按番号去重
+                val merged = if (offset == 0) p.items else items + p.items
+                items = merged.distinctBy {
+                    xyz.linplayer.app.ui.player.extractJavCode(it.name) ?: it.name
+                }
                 total = p.total
             }
             is Block.Fail -> if (offset == 0) {
