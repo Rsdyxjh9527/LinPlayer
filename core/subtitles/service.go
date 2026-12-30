@@ -109,13 +109,6 @@ type Service struct {
 	memoryDirOverride       string
 	sizeCacheMu             sync.Mutex
 	sizeCache               map[string]int64
-	searchCacheMu           sync.Mutex
-	searchCache             map[string]searchCacheEntry
-}
-
-type searchCacheEntry struct {
-	at   time.Time
-	resp SearchResponse
 }
 
 var (
@@ -239,48 +232,10 @@ func (s *Service) Search(ctx context.Context, cfg Config, req SearchRequest) (Se
 		}
 	}
 
-	// 5 分钟搜索缓存:自动匹配搜过后手动再搜直接出结果
-	cacheKey := source + "|" + strings.ToLower(titles) + "|" + strings.Join(cfg.EnabledSources, ",")
-	s.searchCacheMu.Lock()
-	if e, ok := s.searchCache[cacheKey]; ok && time.Since(e.at) < 5*time.Minute && len(e.resp.Hits) > 0 {
-		s.searchCacheMu.Unlock()
-		return s.reregisterHits(req.SessionID, e.resp), nil
-	}
-	s.searchCacheMu.Unlock()
-
-	var resp SearchResponse
-	var err error
 	if source == SourceAll {
-		resp, err = s.searchAll(ctx, cfg, req, queries, titles, season, episode)
-	} else {
-		resp, err = s.searchSingle(ctx, cfg, source, req, queries, titles, season, episode)
+		return s.searchAll(ctx, cfg, req, queries, titles, season, episode)
 	}
-	if err == nil && len(resp.Hits) > 0 {
-		s.searchCacheMu.Lock()
-		if s.searchCache == nil || len(s.searchCache) > 64 {
-			s.searchCache = map[string]searchCacheEntry{}
-		}
-		s.searchCache[cacheKey] = searchCacheEntry{at: time.Now(), resp: resp}
-		s.searchCacheMu.Unlock()
-	}
-	return resp, err
-}
-
-// reregisterHits 把缓存结果重新登记进当前会话(换新 hit id 才能下载)。
-func (s *Service) reregisterHits(sessionID string, resp SearchResponse) SearchResponse {
-	out := SearchResponse{Message: resp.Message, Challenge: resp.Challenge}
-	_, sess := s.getOrCreateSession(sessionID)
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for _, h := range resp.Hits {
-		h.ID = s.nextID("hit")
-		sess.hits[h.ID] = h
-		out.Hits = append(out.Hits, h)
-	}
-	if out.Hits == nil {
-		out.Hits = []SubtitleHit{}
-	}
-	return out
+	return s.searchSingle(ctx, cfg, source, req, queries, titles, season, episode)
 }
 
 func collectSearchQueries(req SearchRequest) []string {

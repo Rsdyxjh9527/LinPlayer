@@ -16,40 +16,11 @@ import (
 )
 
 func (s *Service) probeSizes(ctx context.Context, hits []SubtitleHit) {
-	// 只填已缓存的大小;未探的丢后台,不让搜索等它
-	var pending []SubtitleHit
-	for i := range hits {
-		h := &hits[i]
-		if h.SizeBytes > 0 || h.Action != ActionDownload || h.rawURL == "" {
-			continue
-		}
-		s.sizeCacheMu.Lock()
-		if s.sizeCache == nil {
-			s.sizeCache = map[string]int64{}
-		}
-		if v, ok := s.sizeCache[h.rawURL]; ok {
-			h.SizeBytes = v
-			s.sizeCacheMu.Unlock()
-			continue
-		}
-		s.sizeCacheMu.Unlock()
-		pending = append(pending, *h)
-	}
-	if len(pending) > 0 {
-		go s.probeSizesBlocking(context.Background(), pending)
-	}
-}
-
-func (s *Service) probeSizesBlocking(ctx context.Context, hits []SubtitleHit) {
 	type job struct{ idx int }
 	var jobs []int
 	for i := range hits {
 		h := &hits[i]
 		if h.SizeBytes > 0 || h.Action != ActionDownload || h.rawURL == "" {
-			continue
-		}
-		// SubTitleCat 经中转逐个下载探大小太慢,跳过(大小不显示)
-		if h.Source == SourceSubtitleCat {
 			continue
 		}
 		if !strings.HasPrefix(h.rawURL, "http://") && !strings.HasPrefix(h.rawURL, "https://") {
@@ -74,13 +45,13 @@ func (s *Service) probeSizesBlocking(ctx context.Context, hits []SubtitleHit) {
 	if len(jobs) == 0 {
 		return
 	}
-	if len(jobs) > 16 {
-		jobs = jobs[:16]
+	if len(jobs) > 40 {
+		jobs = jobs[:40]
 	}
 	// 总时限:慢源别拖住整个搜索结果,探不到大小就不显示
-	ctx, cancelAll := context.WithTimeout(ctx, 1200*time.Millisecond)
+	ctx, cancelAll := context.WithTimeout(ctx, 3*time.Second)
 	defer cancelAll()
-	sem := make(chan struct{}, 16)
+	sem := make(chan struct{}, 6)
 	var wg sync.WaitGroup
 	for _, idx := range jobs {
 		wg.Add(1)
