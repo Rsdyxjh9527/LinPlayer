@@ -147,8 +147,17 @@ internal fun OnlineSubtitlesTab(
         if (initial.isNotBlank()) queryInput = initial
     }
 
-    val visibleSources = remember(subCtx.hasLocalFile) {
-        ONLINE_SUB_SOURCES.filter { !it.localOnly || subCtx.hasLocalFile }
+    var enabledSources by remember(itemId) { mutableStateOf<List<String>>(emptyList()) }
+    LaunchedEffect(itemId) {
+        val cfg = parseSubtitleConfig(runCatching { app.call("subtitles.getConfig") }.getOrNull().obj())
+        if (cfg != null) enabledSources = cfg.enabledSources
+    }
+    // 已启用的字幕源排前面
+    val visibleSources = remember(subCtx.hasLocalFile, enabledSources) {
+        orderSourcesEnabledFirst(
+            ONLINE_SUB_SOURCES.filter { !it.localOnly || subCtx.hasLocalFile },
+            enabledSources,
+        )
     }
     LaunchedEffect(visibleSources) {
         if (visibleSources.none { it.id == selectedSource }) {
@@ -243,6 +252,22 @@ internal fun OnlineSubtitlesTab(
             asSecondary = asSecondary && supportsDualSub,
         ).onSuccess { loaded ->
             onSubtitleAttached(loaded)
+            // 视频字幕记忆:下次播放同一视频直接挂载
+            scope.launch {
+                runCatching {
+                    app.call(
+                        "subtitles.remember",
+                        args(
+                            "key" to subtitleMemoryKey(app.session.value?.server, itemId),
+                            "local_path" to loaded.localPath,
+                            "title" to loaded.title,
+                            "lang" to loaded.lang,
+                            "source" to loaded.source,
+                            "is_secondary" to loaded.isSecondary,
+                        ),
+                    )
+                }
+            }
             val role = if (loaded.isSecondary) "副字幕" else "主字幕"
             app.toast("已挂载为$role：${loaded.title}", ToastKind.Ok)
         }.onFailure { err ->

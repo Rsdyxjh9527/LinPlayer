@@ -913,3 +913,34 @@ func TestSubtitleCatParse(t *testing.T) {
 		t.Fatalf("child = %+v", children[0])
 	}
 }
+
+func TestSubtitleMemoryAndSizeFormat(t *testing.T) {
+	if FormatSizeBytes(56504) != "55 KB" || FormatSizeBytes(1500000) != "1.4 MB" {
+		t.Fatalf("size format wrong")
+	}
+	svc := NewService(t.TempDir())
+	svc.memoryDirOverride = t.TempDir()
+	sub := filepath.Join(t.TempDir(), "STARS-435.srt")
+	if err := os.WriteFile(sub, []byte("1\n00:00:01,000 --> 00:00:02,000\nhi\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	key := "http://server:26560|12345"
+	if err := svc.Remember(RememberRequest{Key: key, LocalPath: sub, Title: "STARS-435.srt", Lang: "简中", Source: "xunlei"}); err != nil {
+		t.Fatal(err)
+	}
+	got := svc.Recall(key)
+	if !got.Primary.Found || got.Primary.Title != "STARS-435.srt" || got.Secondary.Found {
+		t.Fatalf("recall = %+v", got)
+	}
+	if _, err := os.Stat(got.Primary.LocalPath); err != nil {
+		t.Fatal(err)
+	}
+	// 别的服务器同 id 不能串
+	if svc.Recall("http://other:8096|12345").Primary.Found {
+		t.Fatal("cross-server leak")
+	}
+	svc.ForgetMemory(key, false)
+	if svc.Recall(key).Primary.Found {
+		t.Fatal("forget failed")
+	}
+}

@@ -55,13 +55,13 @@ func ConfigFile() string       { return sub("config.json") }
 func HistoryFile() string      { return sub("history.json") }
 func BlocklistFile() string    { return sub("blocklist.json") }
 func HiddenResumeFile() string { return sub("hidden_resume.json") }
-func LogsDir() string       { return sub("logs") }
-func CacheDir() string      { return sub("cache") }
-func ImageCache() string    { return sub("cache", "img") }
-func MetaCache() string     { return sub("cache", "meta") }
-func PrefetchCache() string { return sub("cache", "prefetch") }
-func ShadersDir() string    { return sub("shaders") }
-func ArnetDir() string      { return sub("shaders", "arnet") }
+func LogsDir() string          { return sub("logs") }
+func CacheDir() string         { return sub("cache") }
+func ImageCache() string       { return sub("cache", "img") }
+func MetaCache() string        { return sub("cache", "meta") }
+func PrefetchCache() string    { return sub("cache", "prefetch") }
+func ShadersDir() string       { return sub("shaders") }
+func ArnetDir() string         { return sub("shaders", "arnet") }
 
 // ShaderCacheDir 是 mpv 编译好的着色器**二进制**缓存。
 //
@@ -115,6 +115,9 @@ func UpdateDir() string { return sub("update") }
 
 // DownloadsDir 下载目录。**用户的资产**,清缓存不许碰。
 func DownloadsDir() string { return sub("downloads") }
+
+// SubtitleMemoryDir 视频字幕记忆(用户资产,清缓存不许碰)。
+func SubtitleMemoryDir() string { return sub("subtitle-memory") }
 
 // MihomoDir 内置 Mihomo 内核的工作目录（存放 geoip.metadb 与运行时配置）。
 func MihomoDir() string { return sub("mihomo") }

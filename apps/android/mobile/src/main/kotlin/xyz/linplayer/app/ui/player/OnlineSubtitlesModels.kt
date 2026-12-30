@@ -73,6 +73,7 @@ internal data class OnlineSubtitleHit(
     val durationUnknown: Boolean,
     val exactMatch: Boolean,
     val downloads: Int,
+    val sizeBytes: Long = 0L,
     val group: String,
     val webUrl: String,
 ) {
@@ -202,6 +203,7 @@ internal fun parseSubtitleHit(o: JsonObject?): OnlineSubtitleHit? {
         durationUnknown = o.bool("duration_unknown"),
         exactMatch = o.bool("exact_match"),
         downloads = (o.long("downloads") ?: 0L).toInt(),
+        sizeBytes = o.long("size_bytes") ?: 0L,
         group = o.str("group").orEmpty(),
         webUrl = o.str("web_url").orEmpty(),
     )
@@ -629,4 +631,23 @@ internal suspend fun copyLocalSubtitleToCache(
     val out = File(dir, "local_${System.currentTimeMillis()}_$finalName")
     out.writeBytes(bytes)
     out.absolutePath to finalName.substringBeforeLast('.')
+}
+
+/** 视频字幕记忆键:服务器 + 条目 id,跨服同 id 不串。 */
+internal fun subtitleMemoryKey(server: String?, itemId: String): String =
+    "${server.orEmpty()}|$itemId"
+
+/** 已启用字幕源排前面(聚合恒第一),其余保持原顺序。 */
+internal fun orderSourcesEnabledFirst(
+    sources: List<OnlineSubSourceOption>,
+    enabled: List<String>,
+): List<OnlineSubSourceOption> {
+    if (enabled.isEmpty()) return sources
+    val rank = enabled.withIndex().associate { it.value to it.index }
+    return sources.sortedWith(
+        compareBy(
+            { if (it.id == "all") -1 else if (it.id in rank) 0 else 1 },
+            { rank[it.id] ?: Int.MAX_VALUE },
+        ),
+    )
 }

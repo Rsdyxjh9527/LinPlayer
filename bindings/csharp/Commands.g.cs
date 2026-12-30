@@ -459,6 +459,9 @@ public static class LinPlayerCommandNames
         "subtitles.setConfig",
         "subtitles.cleanup",
         "subtitles.suggestZh",
+        "subtitles.remember",
+        "subtitles.recall",
+        "subtitles.forgetMemory",
     ];
 }
 
@@ -1316,7 +1319,7 @@ public static class LinPlayerCommandsExtensions
     public static Task<JsonElement> ClouddriveSetSpace(this ILinPlayerCommands c, object? args = null, CancellationToken ct = default)
         => c.CallAsync("clouddrive.setSpace", args, ct);
 
-    // ---- 在线字幕 · subtitles.* (9 条) ----
+    // ---- 在线字幕 · subtitles.* (12 条) ----
     public static Task<JsonElement> SubtitlesSearch(this ILinPlayerCommands c, object? args = null, CancellationToken ct = default)
         => c.CallAsync("subtitles.search", args, ct);
     public static Task<JsonElement> SubtitlesExpand(this ILinPlayerCommands c, object? args = null, CancellationToken ct = default)
@@ -1335,4 +1338,10 @@ public static class LinPlayerCommandsExtensions
         => c.CallAsync("subtitles.cleanup", args, ct);
     public static Task<JsonElement> SubtitlesSuggestZh(this ILinPlayerCommands c, object? args = null, CancellationToken ct = default)
         => c.CallAsync("subtitles.suggestZh", args, ct);
+    public static Task<JsonElement> SubtitlesRemember(this ILinPlayerCommands c, object? args = null, CancellationToken ct = default)
+        => c.CallAsync("subtitles.remember", args, ct);
+    public static Task<JsonElement> SubtitlesRecall(this ILinPlayerCommands c, object? args = null, CancellationToken ct = default)
+        => c.CallAsync("subtitles.recall", args, ct);
+    public static Task<JsonElement> SubtitlesForgetMemory(this ILinPlayerCommands c, object? args = null, CancellationToken ct = default)
+        => c.CallAsync("subtitles.forgetMemory", args, ct);
 }

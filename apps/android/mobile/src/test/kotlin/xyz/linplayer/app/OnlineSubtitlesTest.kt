@@ -234,4 +234,11 @@ class OnlineSubtitlesTest {
         assertEquals(emptyList<String>(), ctx.aliases)
         assertEquals("ABP-984", ctx.initialQueryText())
     }
+
+    @Test
+    fun enabledSourcesFirst() {
+        val ordered = orderSourcesEnabledFirst(ONLINE_SUB_SOURCES, listOf("subtitlecat", "xunlei"))
+        assertEquals(listOf("all", "subtitlecat", "xunlei"), ordered.take(3).map { it.id })
+        assertEquals("http://s:26560|123", subtitleMemoryKey("http://s:26560", "123"))
+    }
 }

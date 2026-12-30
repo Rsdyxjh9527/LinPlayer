@@ -753,6 +753,9 @@ func FormatSummary(h *SubtitleHit, fileName string, isMovie bool) (string, [8]bo
 	} else if isMovie && h.Action == ActionDownload {
 		parts = append(parts, "时长未知")
 	}
+	if h.SizeBytes > 0 {
+		parts = append(parts, FormatSizeBytes(h.SizeBytes))
+	}
 	if h.Group != "" {
 		parts = append(parts, h.Group)
 	}
@@ -848,4 +851,16 @@ func FilterByJavCode(hits []SubtitleHit, code string) []SubtitleHit {
 		}
 	}
 	return out
+}
+
+// FormatSizeBytes 文件大小人话格式:56 KB / 1.2 MB。
+func FormatSizeBytes(n int64) string {
+	switch {
+	case n >= 1024*1024:
+		return fmt.Sprintf("%.1f MB", float64(n)/1024/1024)
+	case n >= 1024:
+		return fmt.Sprintf("%d KB", (n+512)/1024)
+	default:
+		return fmt.Sprintf("%d B", n)
+	}
 }

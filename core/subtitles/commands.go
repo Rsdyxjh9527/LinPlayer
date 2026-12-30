@@ -20,6 +20,9 @@ func RegisterCommands() {
 	bus.Register("subtitles.setConfig", cmdSetConfig)
 	bus.Register("subtitles.cleanup", cmdCleanup)
 	bus.Register("subtitles.suggestZh", cmdSuggestZh)
+	bus.Register("subtitles.remember", cmdRemember)
+	bus.Register("subtitles.recall", cmdRecall)
+	bus.Register("subtitles.forgetMemory", cmdForgetMemory)
 }
 
 func currentConfig() Config {
@@ -201,4 +204,32 @@ func cmdSuggestZh(ctx context.Context, _ int64, a map[string]any) (any, error) {
 		return nil, bus.NewErr(bus.ENetwork, "%v", err)
 	}
 	return res, nil
+}
+
+func cmdRemember(_ context.Context, _ int64, a map[string]any) (any, error) {
+	req, err := decodeArgs[RememberRequest](a)
+	if err != nil {
+		return nil, bus.NewErr(bus.EInvalid, "无效的记忆参数: %v", err)
+	}
+	if err := DefaultService().Remember(req); err != nil {
+		return nil, bus.NewErr(bus.EInvalid, "%v", err)
+	}
+	return map[string]any{"ok": true}, nil
+}
+
+func cmdRecall(_ context.Context, _ int64, a map[string]any) (any, error) {
+	req, err := decodeArgs[RecallRequest](a)
+	if err != nil {
+		return nil, bus.NewErr(bus.EInvalid, "无效的记忆参数: %v", err)
+	}
+	return DefaultService().Recall(req.Key), nil
+}
+
+func cmdForgetMemory(_ context.Context, _ int64, a map[string]any) (any, error) {
+	req, err := decodeArgs[RememberRequest](a)
+	if err != nil {
+		return nil, bus.NewErr(bus.EInvalid, "无效的记忆参数: %v", err)
+	}
+	DefaultService().ForgetMemory(req.Key, req.IsSecondary)
+	return map[string]any{"ok": true}, nil
 }

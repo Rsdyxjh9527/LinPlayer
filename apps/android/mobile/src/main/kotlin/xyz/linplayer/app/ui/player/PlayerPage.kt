@@ -97,6 +97,8 @@ fun PlayerPage(nav: NavController, entry: NavBackStackEntry) {
     var suggestedSubHit by remember(activeItemId) { mutableStateOf<OnlineSubtitleHit?>(null) }
     var suggestLoading by remember(activeItemId) { mutableStateOf(false) }
     var suggestChallenge by remember(activeItemId) { mutableStateOf<OnlineSubtitleChallenge?>(null) }
+    var rememberedSubLoaded by remember(activeItemId) { mutableStateOf(false) }
+    val latestRememberedSubLoaded by rememberUpdatedState(rememberedSubLoaded)
 
     DisposableEffect(subtitleSessionId) {
         onDispose {
@@ -383,11 +385,39 @@ fun PlayerPage(nav: NavController, entry: NavBackStackEntry) {
         duration = duration,
     )
 
+    // 视频字幕记忆:上次给这个视频加载过的在线字幕,起播后直接挂载
+    LaunchedEffect(activeItemId, everMoved, engine) {
+        if (!everMoved || loadedOnlineSubs.isNotEmpty()) return@LaunchedEffect
+        val key = subtitleMemoryKey(app.session.value?.server, activeItemId)
+        val res = runCatching { app.call("subtitles.recall", args("key" to key)).obj() }
+            .getOrNull() ?: return@LaunchedEffect
+        for (slot in listOf("primary", "secondary")) {
+            val e = res[slot].obj() ?: continue
+            if (!e.bool("found")) continue
+            val secondary = e.bool("is_secondary")
+            if (secondary && exo != null) continue
+            attachSubtitleToPlayer(
+                app = app,
+                exo = exo,
+                localPath = e.str("local_path").orEmpty(),
+                title = e.str("title").orEmpty(),
+                lang = e.str("lang").orEmpty(),
+                source = e.str("source").orEmpty(),
+                asSecondary = secondary,
+            ).onSuccess { loaded ->
+                loadedOnlineSubs = loadedOnlineSubs.filterNot { it.key == loaded.key } + loaded
+                rememberedSubLoaded = true
+                app.toast("已自动加载上次字幕：${loaded.title}", ToastKind.Ok)
+            }
+        }
+    }
+
     // 无中文字幕自动提示浮条（开启 auto_suggest_zh 且起播后检测到无中文字幕轨时异步匹配，换集自动取消）
     LaunchedEffect(activeItemId, everMoved, engine) {
         if (!everMoved) return@LaunchedEffect
         suggestedSubHit = null
         delay(1200)
+        if (latestRememberedSubLoaded) return@LaunchedEffect
         val cfg = parseSubtitleConfig(runCatching { app.call("subtitles.getConfig") }.getOrNull().obj())
         if (cfg?.autoSuggestZh != true) return@LaunchedEffect
         val subTracks: List<Pair<String?, String?>> = if (exo != null) {
@@ -823,6 +853,18 @@ fun PlayerPage(nav: NavController, entry: NavBackStackEntry) {
             },
             onOnlineSubRemoved = { removed ->
                 loadedOnlineSubs = loadedOnlineSubs.filterNot { it.key == removed.key }
+                // 手动移除 = 忘掉这份记忆,下次不再自动挂
+                scope.launch {
+                    runCatching {
+                        app.call(
+                            "subtitles.forgetMemory",
+                            args(
+                                "key" to subtitleMemoryKey(app.session.value?.server, activeItemId),
+                                "is_secondary" to removed.isSecondary,
+                            ),
+                        )
+                    }
+                }
             },
             onBack = leave,
             onTogglePause = { doPause(!paused) },
@@ -923,6 +965,21 @@ fun PlayerPage(nav: NavController, entry: NavBackStackEntry) {
                                         asSecondary = false,
                                     ).onSuccess { loaded ->
                                         loadedOnlineSubs = loadedOnlineSubs.filterNot { it.key == loaded.key } + loaded
+                                        scope.launch {
+                                            runCatching {
+                                                app.call(
+                                                    "subtitles.remember",
+                                                    args(
+                                                        "key" to subtitleMemoryKey(app.session.value?.server, activeItemId),
+                                                        "local_path" to loaded.localPath,
+                                                        "title" to loaded.title,
+                                                        "lang" to loaded.lang,
+                                                        "source" to loaded.source,
+                                                        "is_secondary" to loaded.isSecondary,
+                                                    ),
+                                                )
+                                            }
+                                        }
                                         suggestedSubHit = null
                                         app.toast("已加载推荐字幕：${loaded.title}", ToastKind.Ok)
                                     }.onFailure { err ->

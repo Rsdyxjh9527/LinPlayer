@@ -179,6 +179,7 @@ type SubtitleHit struct {
 	DurationUnknown bool     `json:"duration_unknown,omitempty"`
 	ExactMatch      bool     `json:"exact_match,omitempty"`
 	Downloads       int      `json:"downloads,omitempty"`
+	SizeBytes       int64    `json:"size_bytes,omitempty"`
 	Group           string   `json:"group,omitempty"`
 	Score           float64  `json:"score,omitempty"`
 	WebURL          string   `json:"web_url,omitempty"`

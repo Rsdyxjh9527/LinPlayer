@@ -103,6 +103,9 @@ type Service struct {
 	subHDMirrorsOverride    []string
 	zimukuMirrorsOverride   []string
 	subtitleCatBaseOverride string
+	memoryDirOverride       string
+	sizeCacheMu             sync.Mutex
+	sizeCache               map[string]int64
 }
 
 var (
@@ -439,6 +442,7 @@ func (s *Service) searchSingle(ctx context.Context, cfg Config, source string, r
 	}
 
 	combined := append(downloadable, expandable...)
+	s.probeSizes(ctx, combined)
 	// 番号模式:标题带同一番号的排前面,没带番号的靠后
 	if code := ExtractJavCode(primaryQuery); code != "" {
 		hasCode := func(h SubtitleHit) bool {
@@ -520,6 +524,7 @@ func (s *Service) Expand(ctx context.Context, cfg Config, req ExpandRequest) (Ex
 		return ExpandResponse{Hits: []SubtitleHit{}, Message: err.Error()}, err
 	}
 
+	s.probeSizes(ctx, children)
 	_, sess := s.getOrCreateSession(sid)
 	s.mu.Lock()
 	for i := range children {

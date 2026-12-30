@@ -216,7 +216,8 @@ internal fun OnlineSubtitlesSettingsPanel() {
                 style = Lp.type.meta,
                 modifier = Modifier.padding(horizontal = Sp.x16, vertical = Sp.x12),
             )
-            statuses.forEach { st ->
+            // 已启用的字幕源排前面
+            statuses.sortedByDescending { it.enabled }.forEach { st ->
                 InsetHairline()
                 SubtitleSourceStatusRow(
                     status = st,
