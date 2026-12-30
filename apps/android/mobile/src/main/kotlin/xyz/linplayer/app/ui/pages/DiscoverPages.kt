@@ -48,7 +48,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
+import xyz.linplayer.app.data.Account
 import xyz.linplayer.app.data.Block
+import xyz.linplayer.app.data.Page
 import xyz.linplayer.app.data.LocalApp
 import xyz.linplayer.app.data.arr
 import xyz.linplayer.app.data.block
@@ -155,112 +157,65 @@ private data class Rank(
 fun RankingPage(nav: NavController) {
     val app = LocalApp.current
     val session by app.session.collectAsStateWithLifecycle()
-    val isUhd = session?.isUhd == true
     val list = rememberLazyListState()
     val scrolled = rememberScrolled(list)
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
 
-    var cats by remember { mutableStateOf<Block<List<Pair<String, String>>>>(Block.Loading) }
-    var cur by remember { mutableStateOf<String?>(null) }
+    // 只做媒体源自己的榜单:当前服务器库内按评分/入库/上映/随机排,不走外部 TMDB/Bangumi
+    val cats = listOf(
+        "rating" to ("评分榜" to "CommunityRating"),
+        "added" to ("最新入库" to "DateCreated"),
+        "premiere" to ("最近上映" to "PremiereDate"),
+        "random" to ("随机推荐" to "Random"),
+    )
+    var cur by remember { mutableStateOf("rating") }
     var block by remember { mutableStateOf<Block<List<Rank>>>(Block.Loading) }
-    var reload by remember { mutableStateOf(0) }
     var fetchTick by remember { mutableStateOf(0) }
+    var accounts by remember { mutableStateOf<List<Account>>(emptyList()) }
 
-    LaunchedEffect(reload, isUhd) {
-        val uhdCats = if (isUhd) {
-            listOf(
-                "uhd_hot_all" to "UHD 30 日热播",
-                "uhd_hot_movie" to "UHD 热门电影",
-                "uhd_hot_tv" to "UHD 热门剧集",
-            )
-        } else {
-            emptyList()
-        }
-        val remote = app.block("emby.rankingCategories").map { e ->
-            e.arr().mapNotNull {
-                val o = it.obj() ?: return@mapNotNull null
-                // ★ 分类名的字段是 label,不是 name
-                (o.str("id") ?: return@mapNotNull null) to (o.str("label") ?: "榜单")
-            }
-        }
-        cats = if (isUhd) {
-            Block.Ok(uhdCats + remote.valueOrNull.orEmpty())
-        } else {
-            remote
-        }
-        val available = cats.valueOrNull.orEmpty()
-        cur = when {
-            cur != null && available.any { it.first == cur } -> cur
-            isUhd -> "uhd_hot_all"
-            else -> available.firstOrNull()?.first
-        }
+    LaunchedEffect(Unit) {
+        accounts = Account.list(
+            runCatching { app.call("account.listAccounts") }.getOrNull(),
+        ).filter { it.plugin == null }
     }
-    LaunchedEffect(cur, fetchTick) {
-        val id = cur ?: return@LaunchedEffect
+
+    LaunchedEffect(cur, fetchTick, session?.server) {
+        val sortBy = cats.firstOrNull { it.first == cur }?.second?.second ?: "CommunityRating"
         block = Block.Loading
-        block = if (id.startsWith("uhd_hot_")) {
-            val mediaType = when (id) {
-                "uhd_hot_movie" -> "movie"
-                "uhd_hot_tv" -> "tv"
-                else -> ""
-            }
-            val params = if (mediaType.isNotEmpty()) {
-                args("type" to mediaType, "limit" to 50)
-            } else {
-                args("limit" to 50)
-            }
-            when (val r = app.block("uhd.hot", params)) {
-                is Block.Ok -> Block.Ok(
-                    r.value.arr().mapIndexedNotNull { idx, el ->
-                        val o = el.obj() ?: return@mapIndexedNotNull null
-                        val itemId = o.str("id")?.takeIf { it.isNotBlank() } ?: return@mapIndexedNotNull null
-                        val title = (o.str("name") ?: o.str("title"))?.takeIf { it.isNotBlank() }
-                            ?: return@mapIndexedNotNull null
-                        val rawType = o.str("type_") ?: o.str("type") ?: ""
-                        val detailType = if (rawType.equals("Series", true) || rawType.equals("tv", true)) {
-                            "Series"
-                        } else {
-                            "Movie"
-                        }
-                        val poster = o.str("poster_url")?.takeIf { it.isNotBlank() }
-                            ?.let { app.proxiedImage(it, 330) }
-                        val year = o.long("year") ?: o.long("release_year")
-                        val genres = o.strList("genres").take(2).joinToString(" / ")
-                        val typeLabel = if (detailType == "Series") "剧集" else "电影"
-                        val sub = listOfNotNull(
-                            year?.takeIf { it > 0 }?.toString(),
-                            typeLabel,
-                            genres.takeIf { it.isNotBlank() },
-                        ).joinToString(" · ")
+        val q = args(
+            "start_index" to 0,
+            "limit" to 120,
+            "sort_by" to sortBy,
+            "sort_order" to "Descending",
+        )
+        block = when (val r = app.block("emby.listItemsPage", args("parent_id" to "", "query" to q))) {
+            is Block.Ok -> Block.Ok(
+                Page.from(r.value).items
+                    .distinctBy { xyz.linplayer.app.ui.player.extractJavCode(it.name) ?: it.name }
+                    .take(50)
+                    .mapIndexed { idx, it ->
                         Rank(
-                            id = itemId,
+                            id = it.id,
                             rank = idx + 1,
-                            title = title,
-                            image = poster,
-                            rating = o.dbl("rating")?.takeIf { it > 0 },
-                            subtitle = sub.takeIf { it.isNotBlank() },
-                            favorited = o.bool("is_favorite"),
-                            detailType = detailType,
+                            title = it.name,
+                            image = app.itemImageUrl(it, "Primary", 330),
+                            rating = it.rating?.takeIf { v -> v > 0 },
+                            subtitle = listOfNotNull(
+                                it.year?.takeIf { y -> y > 0 }?.toString(),
+                                it.genres.take(2).joinToString(" / ").takeIf { g -> g.isNotBlank() },
+                            ).joinToString(" · ").takeIf { t -> t.isNotBlank() },
+                            favorited = false,
+                            detailType = it.type.ifBlank { "Movie" },
                         )
                     },
-                )
-                is Block.Fail -> r
-                else -> Block.Loading
-            }
-        } else {
-            when (val r = app.block("emby.rankingFetch", args("category_id" to id))) {
-                is Block.Ok -> Block.Ok(Rank.list(r.value))
-                is Block.Fail -> r
-                else -> Block.Loading
-            }
+            )
+            is Block.Fail -> r
+            else -> Block.Loading
         }
     }
 
     val open: (Rank) -> Unit = { r ->
-        if (r.detailType != null) {
-            nav.navigate(Route.Detail(r.id, r.detailType))
-        } else {
-            nav.navigate(Route.Search(q = r.title))
-        }
+        nav.navigate(Route.Detail(r.id, r.detailType ?: "Movie"))
     }
 
     LpScaffold(
@@ -268,82 +223,72 @@ fun RankingPage(nav: NavController) {
         onBack = { nav.popBackStack() },
         scrolled = scrolled,
         actions = {
-            LpIconButton(LpIcons.search, "搜索") { nav.navigate(Route.Search()) }
+            LpIconButton(LpIcons.refresh, "换一批") { fetchTick++ }
         },
     ) { pad ->
-        val cf = cats
-        if (cf is Block.Fail && !cf.isSilent) {
-            Column(Modifier.fillMaxSize()) {
-                PageDisplayHeader("排行榜")
-                ErrorState(cf.message, { reload++ })
-            }
-            return@LpScaffold
-        }
-        val cs = cats.valueOrNull
-        if (cs != null && cs.isEmpty()) {
-            Column(Modifier.fillMaxSize()) {
-                PageDisplayHeader("排行榜")
-                EmptyState(
-                    "这个版本没有可用的榜单",
-                    "榜单要靠弹弹Play / TMDB 的编译期凭据。本地构建里没有它们;" +
-                        "发行包里有,如果这里还是空的,那就是凭据没进这次构建。",
-                    LpIcons.trophy,
-                )
-            }
-            return@LpScaffold
-        }
-
-        val inFade = lpTween<Float>(LpDuration.med)
-        val inSlide = lpTween<androidx.compose.ui.unit.IntOffset>(LpDuration.med, LpEasing.emphasizedDecelerate)
-        val outFade = lpTween<Float>(LpDuration.fast)
-
         LazyColumn(Modifier.fillMaxSize(), list, contentPadding = pad) {
-            item("title") { PageDisplayHeader("排行榜") }
-            if (cs != null && cs.size > 1) {
-                item("chips") {
+            item("title") {
+                PageDisplayHeader("排行榜", accounts.firstOrNull { it.isActive }?.name?.let { "媒体源 · $it" })
+            }
+            if (accounts.size > 1) {
+                item("servers") {
                     Row(
                         Modifier.fillMaxWidth()
                             .horizontalScroll(rememberScrollState())
-                            .padding(horizontal = Sp.x16, vertical = Sp.x8),
+                            .padding(horizontal = Sp.x16, vertical = Sp.x4),
                         horizontalArrangement = Arrangement.spacedBy(Sp.x8),
                     ) {
-                        cs.forEach { (id, name) ->
-                            LpPill(text = name, selected = id == cur, onClick = { cur = id })
+                        accounts.forEach { a ->
+                            LpPill(
+                                text = a.name,
+                                selected = a.isActive,
+                                onClick = {
+                                    if (!a.isActive) scope.launch {
+                                        runCatching {
+                                            app.call("account.setActiveServer", args("server_id" to a.id))
+                                        }.onSuccess { app.refreshSession() }
+                                            .onFailure { app.report(it) }
+                                    }
+                                },
+                            )
                         }
                     }
                 }
             }
+            item("chips") {
+                Row(
+                    Modifier.fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = Sp.x16, vertical = Sp.x8),
+                    horizontalArrangement = Arrangement.spacedBy(Sp.x8),
+                ) {
+                    cats.forEach { (id, labelSort) ->
+                        LpPill(text = labelSort.first, selected = id == cur, onClick = { cur = id })
+                    }
+                }
+            }
             item("body") {
-                AnimatedContent(
-                    targetState = block,
-                    transitionSpec = {
-                        (fadeIn(inFade) + slideInHorizontally(inSlide) { it / 16 }) togetherWith
-                            fadeOut(outFade)
-                    },
-                    label = "rank",
-                ) { b ->
-                    BlockBox(
-                        block = b,
-                        onRetry = { fetchTick++ },
-                        skeleton = { RankingSkeleton() },
-                    ) { rows ->
-                        if (rows.isEmpty()) {
-                            EmptyState("暂无榜单数据", "这个榜单现在是空的。", LpIcons.trophy)
-                        } else {
-                            Column(Modifier.fillMaxWidth()) {
-                                if (rows.size >= 3) {
-                                    Podium(rows.take(3), open)
-                                    if (rows.size > 3) {
-                                        Hairline(Modifier.padding(horizontal = Sp.x16, vertical = Sp.x8))
-                                    }
+                BlockBox(
+                    block = block,
+                    onRetry = { fetchTick++ },
+                    skeleton = { RankingSkeleton() },
+                ) { rows ->
+                    if (rows.isEmpty()) {
+                        EmptyState("暂无榜单数据", "这个媒体源里还没有可排的影片。", LpIcons.trophy)
+                    } else {
+                        Column(Modifier.fillMaxWidth()) {
+                            if (rows.size >= 3) {
+                                Podium(rows.take(3), open)
+                                if (rows.size > 3) {
+                                    Hairline(Modifier.padding(horizontal = Sp.x16, vertical = Sp.x8))
                                 }
-                                val rest = rows.drop(if (rows.size >= 3) 3 else 0)
-                                rest.forEachIndexed { i, r ->
-                                    if (i > 0) {
-                                        Hairline(Modifier.padding(start = 56.dp, end = Sp.x16))
-                                    }
-                                    RankRow(r, open)
+                            }
+                            val rest = rows.drop(if (rows.size >= 3) 3 else 0)
+                            rest.forEachIndexed { i, r ->
+                                if (i > 0) {
+                                    Hairline(Modifier.padding(start = 56.dp, end = Sp.x16))
                                 }
+                                RankRow(r, open)
                             }
                         }
                     }
