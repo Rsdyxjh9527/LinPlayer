@@ -86,6 +86,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImagePainter
 import coil3.compose.rememberAsyncImagePainter
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.serialization.json.JsonObject
 import xyz.linplayer.app.data.Account
 import xyz.linplayer.app.data.AppState
@@ -216,10 +218,13 @@ fun HomePage(nav: NavController) {
             val v = app.block("emby.views").map { View.list(it) }
             views = v
             refreshing = false
+            val sem = Semaphore(6)
             v.valueOrNull?.forEach { view ->
                 launch {
-                    val r = app.block("emby.listLatest", args("parent_id" to view.id, "limit" to 16))
-                    r.valueOrNull?.let { latest = latest + (view.id to Item.list(it)) }
+                    sem.withPermit {
+                        val r = app.block("emby.listLatest", args("parent_id" to view.id, "limit" to 16))
+                        r.valueOrNull?.let { latest = latest + (view.id to Item.list(it)) }
+                    }
                 }
             }
         }

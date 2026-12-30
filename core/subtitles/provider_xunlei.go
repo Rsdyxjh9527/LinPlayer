@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"sync"
 )
 
 const (
@@ -127,20 +128,35 @@ func (s *Service) searchXunlei(ctx context.Context, req SearchRequest, query str
 			queries = append([]string{noSep}, queries...)
 		}
 	}
-	for _, query := range queries {
-		list, err := s.searchXunleiByName(ctx, query)
-		if err != nil {
-			if len(hits) == 0 && query == queries[len(queries)-1] {
-				return nil, err
-			}
+	type res struct {
+		list []SubtitleHit
+		err  error
+	}
+	results := make([]res, len(queries))
+	var wg sync.WaitGroup
+	for i, query := range queries {
+		wg.Add(1)
+		go func(i int, query string) {
+			defer wg.Done()
+			results[i].list, results[i].err = s.searchXunleiByName(ctx, query)
+		}(i, query)
+	}
+	wg.Wait()
+	var lastErr error
+	for _, r := range results {
+		if r.err != nil {
+			lastErr = r.err
 			continue
 		}
-		for _, h := range list {
+		for _, h := range r.list {
 			if !seen[h.rawURL] {
 				seen[h.rawURL] = true
 				hits = append(hits, h)
 			}
 		}
+	}
+	if len(hits) == 0 && lastErr != nil {
+		return nil, lastErr
 	}
 	return hits, nil
 }

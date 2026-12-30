@@ -101,7 +101,7 @@ func TestAggregateSearch译名不同靠TMDB补(t *testing.T) {
 	c := setup(t)
 	a := newBackend(t, []film{{"a1", "V字仇杀队", "Movie", "752"}, {"a2", "无关的片", "Movie", "1"}}, false)
 	b := newBackend(t, []film{
-		{"b1", "V煞", "Movie", "752"},    // 另一个译名
+		{"b1", "V煞", "Movie", "752"},   // 另一个译名
 		{"b2", "某剧", "Series", "752"},  // 剧的 TMDB 和电影同号 —— 两套编号,不算
 		{"b3", "V字头的剧", "Series", "9"}, // 乙台自己按名字搜到的照出
 	}, false)

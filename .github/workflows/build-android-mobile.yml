@@ -110,6 +110,12 @@ jobs:
             echo "keyPassword=$KS_KEY_PASS"
           } > "$GITHUB_WORKSPACE/apps/android/keystore.properties"
 
+      - name: Go core tests
+        shell: bash
+        run: |
+          cd core
+          go test ./subtitles/ ./emby/ ./aggregate/ ./httpx/ ./config/
+
       - name: Mobile unit tests (JVM)
         shell: bash
         env:

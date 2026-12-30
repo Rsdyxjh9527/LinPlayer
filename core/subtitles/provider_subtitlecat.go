@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"time"
 
 	"linplayer/core/secrets"
 )
@@ -189,10 +190,22 @@ func subtitleCatLang(fileName string) (label string, isChinese bool) {
 	return "", false
 }
 
+var stcExpandCache sync.Map // url -> {at, hits}
+
+type stcCacheEntry struct {
+	at   time.Time
+	hits []SubtitleHit
+}
+
 func (s *Service) expandSubtitleCat(ctx context.Context, hit SubtitleHit) ([]SubtitleHit, error) {
 	target := hit.rawURL
 	if target == "" {
 		return nil, errors.New("缺少 SubTitleCat 详情页地址")
+	}
+	if v, ok := stcExpandCache.Load(target); ok {
+		if e := v.(stcCacheEntry); time.Since(e.at) < 10*time.Minute {
+			return e.hits, nil
+		}
 	}
 	body, status, err := s.httpGetBytes(ctx, s.subtitleCatClient(), target, subtitleCatHeaders(), 4*1024*1024)
 	if err != nil {
@@ -201,7 +214,9 @@ func (s *Service) expandSubtitleCat(ctx context.Context, hit SubtitleHit) ([]Sub
 	if status < 200 || status >= 300 {
 		return nil, fmt.Errorf("SubTitleCat 详情页请求失败 (HTTP %d)", status)
 	}
-	return s.parseSubtitleCatDetail(string(body), hit, target), nil
+	children := s.parseSubtitleCatDetail(string(body), hit, target)
+	stcExpandCache.Store(target, stcCacheEntry{at: time.Now(), hits: children})
+	return children, nil
 }
 
 func (s *Service) parseSubtitleCatDetail(page string, hit SubtitleHit, referer string) []SubtitleHit {

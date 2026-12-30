@@ -114,8 +114,11 @@ func (c *Client) FiltersOf(ctx context.Context, s *Session, parentID string) (*F
 //	前端拿到 null 直接 `.map()` 会抛错,在透明窗口下就是**一片黑且不报错**。
 //	这条是差分对账当场抓出来的(2026-08-31):Go 的零值切片和 Rust 的 Vec::new() 不等价。
 func (c *Client) facet(ctx context.Context, s *Session, endpoint, parentID string) []string {
-	u := fmt.Sprintf("%s/%s?UserId=%s&ParentId=%s&Recursive=true",
-		s.Server, endpoint, url.QueryEscape(s.UserID), url.QueryEscape(parentID))
+	u := fmt.Sprintf("%s/%s?UserId=%s&Recursive=true",
+		s.Server, endpoint, url.QueryEscape(s.UserID))
+	if parentID != "" {
+		u += "&ParentId=" + url.QueryEscape(parentID)
+	}
 	out := []string{}
 	b, err := c.getBytes(ctx, s, u)
 	if err != nil {
@@ -146,9 +149,12 @@ func (c *Client) facet(ctx context.Context, s *Session, endpoint, parentID strin
 // 要精确年份列表得等服务端支持分面,或改成全量扫描。
 func (c *Client) yearRange(ctx context.Context, s *Session, parentID string) []int64 {
 	probe := func(order string) *int64 {
-		u := fmt.Sprintf("%s/Users/%s/Items?ParentId=%s&Recursive=true&IncludeItemTypes=Movie,Series"+
+		u := fmt.Sprintf("%s/Users/%s/Items?Recursive=true&IncludeItemTypes=Movie,Series"+
 			"&SortBy=ProductionYear&SortOrder=%s&Limit=1&Fields=ProductionYear",
-			s.Server, url.PathEscape(s.UserID), url.QueryEscape(parentID), order)
+			s.Server, url.PathEscape(s.UserID), order)
+		if parentID != "" {
+			u += "&ParentId=" + url.QueryEscape(parentID)
+		}
 		items, err := c.fetchItems(ctx, s, u)
 		if err != nil || len(items) == 0 {
 			return nil

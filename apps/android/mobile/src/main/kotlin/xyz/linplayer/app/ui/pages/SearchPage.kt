@@ -63,6 +63,7 @@ import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.toRoute
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -175,15 +176,15 @@ fun SearchPage(nav: NavController, entry: NavBackStackEntry) {
         snapshotFlow { q.trim() }
             .distinctUntilChanged()
             .debounce(180)
-            .collect { text ->
+            .collectLatest { text ->
                 if (text.isEmpty()) {
                     suggestions = emptyList()
                     suppressSuggestFor = null
-                    return@collect
+                    return@collectLatest
                 }
                 if (text == suppressSuggestFor) {
                     suggestions = emptyList()
-                    return@collect
+                    return@collectLatest
                 }
                 suppressSuggestFor = null
                 val list = runCatching {
@@ -202,8 +203,8 @@ fun SearchPage(nav: NavController, entry: NavBackStackEntry) {
     LaunchedEffect(Unit) {
         snapshotFlow { Triple(q.trim(), includeEpisodes, aggregate) }
             .debounce(250)
-            .collect { (text, eps, agg) ->
-                if (text.isEmpty()) { result = null; return@collect }
+            .collectLatest { (text, eps, agg) ->
+                if (text.isEmpty()) { result = null; return@collectLatest }
                 if (agg && route.viewId == null) {
                     // 聚合按按钮 / IME 搜索才发(D258):每停一下就把请求撒给所有来源太重
                     result = null

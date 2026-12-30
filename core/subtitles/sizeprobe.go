@@ -48,6 +48,9 @@ func (s *Service) probeSizes(ctx context.Context, hits []SubtitleHit) {
 	if len(jobs) > 40 {
 		jobs = jobs[:40]
 	}
+	// 总时限:慢源别拖住整个搜索结果,探不到大小就不显示
+	ctx, cancelAll := context.WithTimeout(ctx, 3*time.Second)
+	defer cancelAll()
 	sem := make(chan struct{}, 6)
 	var wg sync.WaitGroup
 	for _, idx := range jobs {
@@ -57,7 +60,7 @@ func (s *Service) probeSizes(ctx context.Context, hits []SubtitleHit) {
 			sem <- struct{}{}
 			defer func() { <-sem }()
 			h := &hits[idx]
-			pctx, cancel := context.WithTimeout(ctx, 8*time.Second)
+			pctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 			defer cancel()
 			req, err := http.NewRequestWithContext(pctx, http.MethodGet, h.rawURL, nil)
 			if err != nil {
@@ -89,6 +92,9 @@ func (s *Service) probeSizes(ctx context.Context, hits []SubtitleHit) {
 			}
 			h.SizeBytes = n
 			s.sizeCacheMu.Lock()
+			if len(s.sizeCache) > 2000 {
+				s.sizeCache = map[string]int64{}
+			}
 			s.sizeCache[h.rawURL] = n
 			s.sizeCacheMu.Unlock()
 		}(idx)

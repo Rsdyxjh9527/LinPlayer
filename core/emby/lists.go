@@ -589,7 +589,14 @@ func (c *Client) getBytes(ctx context.Context, s *Session, u string) ([]byte, er
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return nil, &StatusError{Status: resp.StatusCode, What: "取数据"}
 	}
-	return io.ReadAll(resp.Body)
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 32*1024*1024+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(body) > 32*1024*1024 {
+		return nil, fmt.Errorf("响应过大")
+	}
+	return body, nil
 }
 
 // FilterBlockedLibraries 媒体库列表的屏蔽过滤。**只有命令层调它。**

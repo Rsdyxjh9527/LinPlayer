@@ -296,7 +296,7 @@ fun PlayerPage(nav: NavController, entry: NavBackStackEntry) {
                     exo.load(url, r.dbl("resume_secs") ?: (resumeSecs ?: 0.0), if (subOff) null else r?.get("external_subs"))
                     exoLoadTick++
                     if (!subOff) loadExternalAss(app, r?.get("external_subs"))
-                    loadEmbeddedFonts(url)
+                    scope.launch { delay(8_000); loadEmbeddedFonts(url) }
                 }
             }
         }.onFailure {
@@ -340,7 +340,7 @@ fun PlayerPage(nav: NavController, entry: NavBackStackEntry) {
                     exo.load(url, r.dbl("resume_secs") ?: 0.0, if (subOff) null else r?.get("external_subs"))
                     exoLoadTick++
                     if (!subOff) loadExternalAss(app, r?.get("external_subs"))
-                    loadEmbeddedFonts(url)
+                    scope.launch { delay(8_000); loadEmbeddedFonts(url) }
                 }
             }
         }.onFailure {

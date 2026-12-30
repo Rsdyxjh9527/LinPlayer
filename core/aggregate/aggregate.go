@@ -10,6 +10,7 @@ import (
 	"context"
 	"strings"
 	"sync"
+	"time"
 
 	"linplayer/core/bus"
 	"linplayer/core/config"
@@ -103,6 +104,8 @@ func RegisterCommands(version string) {
 			wg.Add(1)
 			go func(i int, acc config.Account) {
 				defer wg.Done()
+				ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+				defer cancel()
 				s := sessionOf(c, acc)
 				/* ★ counts 和 resume **各自吞错**,不是一起失败。
 				   合成一条命令而不是「counts 一条、resume 一条」,是因为手机端首页顶栏
