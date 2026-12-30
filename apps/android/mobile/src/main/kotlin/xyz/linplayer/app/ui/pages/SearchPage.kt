@@ -522,6 +522,18 @@ fun SearchPage(nav: NavController, entry: NavBackStackEntry) {
                 }
             }
 
+            r == null && route.viewId == null && !onSource -> Column(Modifier.fillMaxSize()) {
+                if (history.isNotEmpty()) {
+                    HistoryPills(
+                        history = history,
+                        onPick = { picked -> pickSuggestion(picked) },
+                        onClear = { history = emptyList() },
+                    )
+                }
+                // 筛选浏览:媒体库/分类/排序/类型/地区/年份
+                SearchBrowse { picked -> nav.navigate(Route.Detail(picked.id, picked.type)) }
+            }
+
             r == null -> if (history.isEmpty()) {
                 EmptyState(
                     if (route.viewId != null) "在这个库里搜" else "搜片名、剧名或演员",

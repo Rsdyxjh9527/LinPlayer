@@ -251,9 +251,9 @@ func sameHostForRedirect(from, to *url.URL) bool {
 }
 
 // allowLoginRedirect 校验登录重定向目标是否安全:
-// 1. 同 host 重定向(含 http→https 升级)始终允许;
-// 2. 跨 host 重定向仅允许 HTTPS→HTTPS 且目标路径仍指向 Emby 登录端点
-//    (如通用反代入口经 308 调度到优选边缘节点),严禁明文 HTTP 跨站重定向或 HTTPS→HTTP 降级。
+//  1. 同 host 重定向(含 http→https 升级)始终允许;
+//  2. 跨 host 重定向仅允许 HTTPS→HTTPS 且目标路径仍指向 Emby 登录端点
+//     (如通用反代入口经 308 调度到优选边缘节点),严禁明文 HTTP 跨站重定向或 HTTPS→HTTP 降级。
 func allowLoginRedirect(from, to *url.URL) bool {
 	if sameHostForRedirect(from, to) {
 		return true

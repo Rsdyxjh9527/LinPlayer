@@ -56,8 +56,10 @@ type Item struct {
 	UnplayedItemCount int64 `json:"unplayed_item_count"`
 
 	Genres []string `json:"genres"`
-	Year   *int64   `json:"year"`
-	Rating *float64 `json:"rating"`
+	// Locations 制片地区(ProductionLocations),搜索页地区筛选复筛用
+	Locations []string `json:"locations"`
+	Year      *int64   `json:"year"`
+	Rating    *float64 `json:"rating"`
 
 	// 跨服务器续播强匹配的判据。缺了不崩,但匹配会静默降级到「剧名+季集号」——
 	// 那正是跨服续播最容易假装能用的失败形态。
@@ -116,6 +118,7 @@ type rawItem struct {
 	ParentIndexNumber     *int64            `json:"ParentIndexNumber"`
 	MediaSources          []rawMediaSource  `json:"MediaSources"`
 	Genres                []string          `json:"Genres"`
+	ProductionLocations   []string          `json:"ProductionLocations"`
 	ProductionYear        *int64            `json:"ProductionYear"`
 	CommunityRating       *float64          `json:"CommunityRating"`
 	ProviderIDs           map[string]string `json:"ProviderIds"`
@@ -285,6 +288,10 @@ func fromRaw(r rawItem) Item {
 	if genres == nil {
 		genres = []string{}
 	}
+	locations := r.ProductionLocations
+	if locations == nil {
+		locations = []string{}
+	}
 	tags := r.Tags
 	if tags == nil {
 		// null 和空数组对前端是两件事:null 会让 `.length` 那一行整个炸掉
@@ -313,6 +320,7 @@ func fromRaw(r rawItem) Item {
 		Played:                played,
 		UnplayedItemCount:     unplayed,
 		Genres:                genres,
+		Locations:             locations,
 		Year:                  r.ProductionYear,
 		Rating:                r.CommunityRating,
 		ProviderIDs:           providers,

@@ -87,20 +87,20 @@ type ItemDetail struct {
 	FileName      *string `json:"file_name,omitempty"`
 	TrailerURL    *string `json:"trailer_url,omitempty"`
 
-	Children        []Item   `json:"children"`                  // Series/Season → 剧集;Movie/Episode → 空
-	PartCount       int64    `json:"part_count,omitempty"`      // Emby 多 CD/多分段电影段数(>1 时 AdditionalParts 非空)
+	Children        []Item   `json:"children"`                   // Series/Season → 剧集;Movie/Episode → 空
+	PartCount       int64    `json:"part_count,omitempty"`       // Emby 多 CD/多分段电影段数(>1 时 AdditionalParts 非空)
 	AdditionalParts []Item   `json:"additional_parts,omitempty"` // 多段电影完整分段表(含 CD1 自身 + 后续分段)
 	People          []Person `json:"people"`
 
 	// 可选直连图片地址与 UHD 元数据（Emby 留空，完全向后兼容）。
-	PosterURL      string `json:"poster_url,omitempty"`
-	BackdropURL    string `json:"backdrop_url,omitempty"`
-	LogoURL        string `json:"logo_url,omitempty"`
-	ResumeItemID   string `json:"resume_item_id,omitempty"`
-	NextUpItemID   string `json:"next_up_item_id,omitempty"`
-	NextUpLabel    string `json:"next_up_label,omitempty"`
-	TMDBID         *int64 `json:"tmdb_id,omitempty"`
-	IMDBID         string `json:"imdb_id,omitempty"`
+	PosterURL    string `json:"poster_url,omitempty"`
+	BackdropURL  string `json:"backdrop_url,omitempty"`
+	LogoURL      string `json:"logo_url,omitempty"`
+	ResumeItemID string `json:"resume_item_id,omitempty"`
+	NextUpItemID string `json:"next_up_item_id,omitempty"`
+	NextUpLabel  string `json:"next_up_label,omitempty"`
+	TMDBID       *int64 `json:"tmdb_id,omitempty"`
+	IMDBID       string `json:"imdb_id,omitempty"`
 }
 
 // bgmFromProviders 从 Emby 的 ProviderIds 里抠 Bangumi 条目号。
@@ -328,33 +328,33 @@ func (c *Client) Detail(ctx context.Context, s *Session, itemID string, withChil
 	}
 
 	return &ItemDetail{
-		ID:              id,
-		Tags:            jstrList(j, "Tags"),
-		Studios:         jnamedList(j, "Studios"),
-		OriginalTitle:   jstrPtrNonEmpty(j, "OriginalTitle"),
-		FileName:        fileName,
-		TrailerURL:      trailerURL,
-		Name:            jstr(j, "Name"),
-		Type:            typ,
-		Overview:        jstr(j, "Overview"),
-		Year:            jint(j, "ProductionYear"),
-		Genres:          genres,
-		Rating:          jfloat(j, "CommunityRating"),
-		RuntimeSecs:     float64(jint64or0(j, "RunTimeTicks")) / 1e7,
-		ResumeSecs:      float64(jint64or0(ud, "PlaybackPositionTicks")) / 1e7,
-		HasPrimary:      hasPrimary,
-		HasBackdrop:     hasBackdrop,
-		IsFavorite:      jbool(ud, "IsFavorite"),
-		Played:          jbool(ud, "Played"),
-		SeasonID:        jstrPtr(j, "SeasonId"),
+		ID:            id,
+		Tags:          jstrList(j, "Tags"),
+		Studios:       jnamedList(j, "Studios"),
+		OriginalTitle: jstrPtrNonEmpty(j, "OriginalTitle"),
+		FileName:      fileName,
+		TrailerURL:    trailerURL,
+		Name:          jstr(j, "Name"),
+		Type:          typ,
+		Overview:      jstr(j, "Overview"),
+		Year:          jint(j, "ProductionYear"),
+		Genres:        genres,
+		Rating:        jfloat(j, "CommunityRating"),
+		RuntimeSecs:   float64(jint64or0(j, "RunTimeTicks")) / 1e7,
+		ResumeSecs:    float64(jint64or0(ud, "PlaybackPositionTicks")) / 1e7,
+		HasPrimary:    hasPrimary,
+		HasBackdrop:   hasBackdrop,
+		IsFavorite:    jbool(ud, "IsFavorite"),
+		Played:        jbool(ud, "Played"),
+		SeasonID:      jstrPtr(j, "SeasonId"),
 		// ★ 这里**不**折空串 —— 与 Item 的映射不同。Rust 侧是 `.as_str().map(String::from)`,
 		//   没有 `.filter(非空)`。照搬,不许「统一一下」。
-		SeriesName:      jstrPtr(j, "SeriesName"),
-		SeriesID:        jstrPtr(j, "SeriesId"),
-		SeasonNo:        jint(j, "ParentIndexNumber"),
-		EpisodeNo:       jint(j, "IndexNumber"),
+		SeriesName: jstrPtr(j, "SeriesName"),
+		SeriesID:   jstrPtr(j, "SeriesId"),
+		SeasonNo:   jint(j, "ParentIndexNumber"),
+		EpisodeNo:  jint(j, "IndexNumber"),
 
-		BgmID:           bgm,
+		BgmID: bgm,
 
 		OfficialRating:  jstrPtrNonEmpty(j, "OfficialRating"),
 		Status:          jstrPtrNonEmpty(j, "Status"),

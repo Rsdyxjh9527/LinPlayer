@@ -24,7 +24,7 @@ import (
 //  3. 当用户重新播放该片或该剧（或在其他设备有更新的 LastPlayedAt）时自动解除隐藏。
 var (
 	hiddenMu                sync.RWMutex
-	hiddenByUser            = map[string]map[string]int64{} // scope -> ("item:<id>" | "series:<id>") -> hiddenAtUnix
+	hiddenByUser            = map[string]map[string]int64{}  // scope -> ("item:<id>" | "series:<id>") -> hiddenAtUnix
 	knownSeries             = map[string]map[string]string{} // scope -> itemID -> seriesID
 	pendingAccountReconcile bool
 )

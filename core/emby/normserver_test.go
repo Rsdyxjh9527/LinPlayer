@@ -12,8 +12,8 @@ func TestNormServer(t *testing.T) {
 	ok := []struct{ in, want string }{
 		{"  https://a.test  ", "https://a.test"},
 		{"https://a.test/", "https://a.test"},
-		{"a.test:8096", "http://a.test:8096"},     // 没写协议 → 补 http
-		{"a.test:443", "https://a.test"},          // 显式 :443 → 补 https 并去默认端口
+		{"a.test:8096", "http://a.test:8096"}, // 没写协议 → 补 http
+		{"a.test:443", "https://a.test"},      // 显式 :443 → 补 https 并去默认端口
 		{"a.test:8443/emby/", "https://a.test:8443/emby"},
 		{"http://a.test:80/emby", "http://a.test/emby"},
 		{"https://A.TEST:443/emby/", "https://a.test/emby"},
@@ -30,7 +30,7 @@ func TestNormServer(t *testing.T) {
 		{"https://a.test/web/", "https://a.test"},
 		{"https://a.test/xxx/emby/web?foo=1#bar", "https://a.test/xxx/emby"},
 		{"https://a.test/media?k=v#h", "https://a.test/media"},
-		{"https://a.test/myweb", "https://a.test/myweb"},   // 边界对齐:不剥 /myweb
+		{"https://a.test/myweb", "https://a.test/myweb"},     // 边界对齐:不剥 /myweb
 		{"https://a.test/https:x", "https://a.test/https:x"}, // 只剥开头,路径里的不动
 		{"https://ada.6yhy.top/https://v1.uhdnow.com/", "https://ada.6yhy.top/https://v1.uhdnow.com"},
 		{"https://fd.dirige.de5.net/http://emby.test:8096//", "https://fd.dirige.de5.net/http://emby.test:8096"},

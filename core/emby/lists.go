@@ -136,11 +136,16 @@ type ItemQuery struct {
 	RatingMin *float64 `json:"rating_min"`
 	RatingMax *float64 `json:"rating_max"`
 	Played    *bool    `json:"played"`
+	// Types 条目类型(Movie/Series…),搜索页分类筛选;空 = Movie,Series
+	Types []string `json:"types"`
+	// Locations 制片地区,搜索页地区筛选(中英文别名一起传,任一命中)
+	Locations []string `json:"locations"`
 }
 
 func (q *ItemQuery) needsLocalFilter() bool {
 	return len(q.Genres) > 0 || len(q.Tags) > 0 || len(q.Studios) > 0 ||
-		len(q.Years) > 0 || q.RatingMin != nil || q.RatingMax != nil || q.Played != nil
+		len(q.Years) > 0 || q.RatingMin != nil || q.RatingMax != nil || q.Played != nil ||
+		len(q.Locations) > 0
 }
 
 // anyFold 两串列表有没有交集(不分大小写)。空的要求列表当成「不筛」。
@@ -160,6 +165,9 @@ func anyFold(want, have []string) bool {
 
 func (q *ItemQuery) matches(it Item) bool {
 	if !anyFold(q.Genres, it.Genres) {
+		return false
+	}
+	if !anyFold(q.Locations, it.Locations) {
 		return false
 	}
 	/* ☠ 标签和工作室原来**只发出去、不复筛** —— 而 `needsLocalFilter` 又把它们
@@ -221,9 +229,17 @@ func (c *Client) Items(ctx context.Context, s *Session, parentID string, q *Item
 	}
 	// Fields 必须带 Genres/ProductionYear/CommunityRating,否则客户端复筛没有判据。
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s/Users/%s/Items?ParentId=%s&Recursive=true&IncludeItemTypes=Movie,Series"+
-		"&Fields=PrimaryImageAspectRatio,Genres,Tags,Studios,ProductionYear,CommunityRating",
-		s.Server, url.PathEscape(s.UserID), url.QueryEscape(parentID))
+	types := "Movie,Series"
+	if len(q.Types) > 0 {
+		types = strings.Join(q.Types, ",")
+	}
+	fmt.Fprintf(&b, "%s/Users/%s/Items?Recursive=true&IncludeItemTypes=%s"+
+		"&Fields=PrimaryImageAspectRatio,Genres,Tags,Studios,ProductionYear,CommunityRating,ProductionLocations",
+		s.Server, url.PathEscape(s.UserID), url.QueryEscape(types))
+	// parent 为空 = 全库浏览(搜索页筛选),不带 ParentId
+	if parentID != "" {
+		fmt.Fprintf(&b, "&ParentId=%s", url.QueryEscape(parentID))
+	}
 
 	limit := ServerPageCap
 	if q.Limit != nil {
@@ -246,6 +262,7 @@ func (c *Client) Items(ctx context.Context, s *Session, parentID string, q *Item
 
 	// Genres/Tags/Studios 竖线分隔,Years 逗号分隔(Emby 约定)
 	pushList(&b, "Genres", q.Genres, "|")
+	pushList(&b, "ProductionLocations", q.Locations, "|")
 	pushList(&b, "Tags", q.Tags, "|")
 	pushList(&b, "Studios", q.Studios, "|")
 	// 工作室**按 id 才筛得动**(见 ItemQuery.StudioIds 上那段实测)
