@@ -584,7 +584,7 @@ fun DetailPage(nav: NavController, entry: NavBackStackEntry) {
                                             "剧照 ${idx + 1}",
                                             Modifier.size(220.dp, 124.dp)
                                                 .clip(RoundedCornerShape(LpRadius.card))
-                                                .pressable { bigStill = idx },
+                                                .pressable(onClick = { bigStill = idx }),
                                             corner = LpRadius.card,
                                         )
                                     }
@@ -597,7 +597,7 @@ fun DetailPage(nav: NavController, entry: NavBackStackEntry) {
                                         "剧照 ${idx + 1}",
                                         Modifier.fillMaxWidth()
                                             .clip(RoundedCornerShape(LpRadius.card))
-                                            .pressable { bigStill = null },
+                                            .pressable(onClick = { bigStill = null }),
                                         corner = LpRadius.card,
                                     )
                                 }
