@@ -220,8 +220,7 @@ fun ExoPlayer.load(
  */
 enum class VideoFit(val label: String, val hint: String, val mpvRatio: String) {
     Source("原始", "按片源比例,完整显示", "-1"),
-    Cover("自适应", "铺满屏幕,超出的裁掉", "cover"),
-    Fill("铺满", "拉伸画面铺满整个屏幕", "-2"),
+    Cover("铺满", "保持比例铺满屏幕,超出的裁掉", "cover"),
     R4x3("4:3", "强制 4:3", "1.3333"),
     R16x9("16:9", "强制 16:9", "1.7778");
 
@@ -241,8 +240,6 @@ enum class VideoFit(val label: String, val hint: String, val mpvRatio: String) {
  */
 fun videoRect(boxW: Int, boxH: Int, videoAr: Float, fit: VideoFit): IntSize {
     if (boxW <= 0 || boxH <= 0) return IntSize.Zero
-    // 铺满 = 拉伸填满整个容器,不保持宽高比(mpv 侧 keepaspect=no,见 transport.go 的 "-2")
-    if (fit == VideoFit.Fill) return IntSize(boxW, boxH)
     val ar = when (fit) {
         VideoFit.R4x3 -> 4f / 3f
         VideoFit.R16x9 -> 16f / 9f
@@ -350,7 +347,7 @@ fun ExoSurface(
         val box = with(LocalDensity.current) {
             Modifier.requiredSize(r.width.toDp(), r.height.toDp())
         }
-        /* ☠ 字幕层**不跟着「自适应」一起被裁出屏幕**。Cover 档的画面矩形比容器大
+        /* ☠ 字幕层**不跟着「铺满」一起被裁出屏幕**。Cover 档的画面矩形比容器大
            (实测 2460×1384 塞进 2460×1080),字幕按画面底边摆就摆到屏幕外面去了 ——
            表现是这一档下字幕整条不见。坐标系跟画面走,可视范围取两者的交。 */
         val subBox = with(LocalDensity.current) {
