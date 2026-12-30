@@ -556,48 +556,6 @@ fun DetailPage(nav: NavController, entry: NavBackStackEntry) {
                         }
                     }
 
-                    // 单集 & 电影：纵向独立列表行选择器（版本 / 音频 / 字幕 / 线路），点击在行正下方平滑展开选项列表
-                    if (!isSeries && !isBoxSet) {
-                        item("config-selectors") {
-                            ConfigSelectorList(
-                                app = app,
-                                scope = scope,
-                                versions = versions,
-                                pickedVersion = pickedVersion,
-                                onPickVersion = { pickedVersion = it },
-                                ver = ver,
-                                audioLang = audioLang,
-                                onPickAudio = { l ->
-                                    audioLang = l
-                                    scope.launch { savePrefs(app, l, subLang) }
-                                },
-                                subLang = subLang,
-                                onPickSub = { lang ->
-                                    subLang = lang
-                                    scope.launch { savePrefs(app, audioLang, lang) }
-                                },
-                                lineLabel = lineLabel,
-                                lineOptions = lineOptions,
-                                activeLineIdx = activeLineIdx,
-                                serverId = serverId,
-                                serverName = serverName,
-                                onLineChanged = { idx, name ->
-                                    activeLineIdx = idx
-                                    lineLabel = serverName?.let { "$it · $name" } ?: name
-                                },
-                                onManageLines = {
-                                    serverId?.let { sid ->
-                                        nav.navigate(Route.Lines(sid, title))
-                                    }
-                                },
-                                expandedKey = expandedSelector,
-                                onToggleExpand = { key ->
-                                    expandedSelector = if (expandedSelector == key) null else key
-                                },
-                            )
-                        }
-                    }
-
                     // 可折叠 2 行简介（仅展示剧情文本与展开/收起）
                     item("overview") {
                         Anchored(PluginAnchors.DETAIL_OVERVIEW) {
