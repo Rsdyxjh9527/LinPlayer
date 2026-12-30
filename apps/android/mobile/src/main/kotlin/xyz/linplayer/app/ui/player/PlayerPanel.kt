@@ -460,6 +460,14 @@ private fun TrackPanel(
             current = t.arr().firstOrNull { it.obj().str("kind") == want && it.obj().bool("selected") }
                 .obj().str("id") ?: if (want == "sub") "" else null
         }
+        // 同一字幕来源重复挂载时轨道里会出现两条同名,去重(保留当前选中那条)
+        if (kind == "subtitle") {
+            val seen = mutableSetOf<String>()
+            options = options.sortedByDescending { it.first == current }.filter { o ->
+                if (o.first.isEmpty()) true
+                else seen.add((o.third.trim().lowercase()) + "|" + (o.second ?: ""))
+            }.sortedBy { options.indexOf(it) }
+        }
         loading = false
     }
 
