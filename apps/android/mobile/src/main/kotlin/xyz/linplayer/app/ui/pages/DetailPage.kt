@@ -201,6 +201,7 @@ fun DetailPage(nav: NavController, entry: NavBackStackEntry) {
                     sameActor = Item.list(
                         app.block("emby.personItems", args("person_id" to p0.id, "limit" to 24)).valueOrNull,
                     ).filter { it.id != currentItemId }
+                        .distinctBy { xyz.linplayer.app.ui.player.extractJavCode(it.name) ?: it.name }
                 }
             }
             val seriesId = o.str("series_id") ?: currentItemId.takeIf { route.type == "Series" }
@@ -235,7 +236,7 @@ fun DetailPage(nav: NavController, entry: NavBackStackEntry) {
         launch {
             similar = Item.list(
                 app.block("emby.similarItems", args("item_id" to currentItemId)).valueOrNull,
-            )
+            ).distinctBy { xyz.linplayer.app.ui.player.extractJavCode(it.name) ?: it.name }
         }
         launch {
             val p = runCatching { app.call("prefs.getPrefs") }.getOrNull().obj()
