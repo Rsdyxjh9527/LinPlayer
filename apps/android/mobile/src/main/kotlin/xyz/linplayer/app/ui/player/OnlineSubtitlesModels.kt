@@ -303,8 +303,7 @@ internal fun filterOnlineSubtitleHits(
 /**
  * 从标题/文件名里提取番号(如 `【ABP-984】中文标题` → `ABP-984`)。
  *
- * 字幕站基本按番号索引,拿整个中文标题去搜搜不到;提取到番号就用番号当主搜索词,
- * 原标题留作别名兜底。认三种写法:`ABP-984` / `ABP_984` / `ABP984`,
+ * 字幕站基本按番号索引,拿整个中文标题去搜搜不到;提取到番号就只用番号搜索,搜索框里也只显示番号,不带原标题。认三种写法:`ABP-984` / `ABP_984` / `ABP984`,
  * 以及 FC2 系列 `FC2-PPV-1234567`。字母至少 2 个、数字至少 2 位(无分隔符时至少 3 位),
  * 避免把 `H264`、`S01E02`、年份之类误认成番号。
  */
@@ -336,11 +335,11 @@ internal fun splitSubtitleQueryAndAliases(
         .filter { it.isNotEmpty() }
     if (segments.isEmpty()) return "" to fallbackAliases
     val rawPrimary = segments.first()
-    // 主搜索词里带番号就用番号搜,原标题降为别名
+    // 主搜索词里带番号就只用番号搜,不带原标题/别名
     val code = extractJavCode(rawPrimary)
-    val primary = code ?: rawPrimary
+    if (code != null) return code to emptyList()
+    val primary = rawPrimary
     val extras = buildList<String> {
-        if (code != null && !rawPrimary.equals(code, ignoreCase = true)) add(rawPrimary)
         segments.drop(1).forEach { s ->
             if (!s.equals(primary, ignoreCase = true) && none { it.equals(s, ignoreCase = true) }) {
                 add(s)
@@ -415,7 +414,7 @@ internal fun buildOnlineSubtitleContext(
         type == "movie" -> true
         else -> true
     }
-    // 标题/文件名里有番号就用番号当主搜索词(字幕站按番号索引),原标题留作别名
+    // 标题/文件名里有番号就只用番号搜索(字幕站按番号索引),搜索框只显示番号
     val javCode = listOf(itemName, fileName, originalTitle, activeTitle.trim())
         .firstNotNullOfOrNull { extractJavCode(it) }
     val query = when {
@@ -424,7 +423,7 @@ internal fun buildOnlineSubtitleContext(
         itemName.isNotBlank() -> itemName
         else -> activeTitle.trim()
     }
-    val aliases = buildList<String> {
+    val aliases = if (javCode != null) emptyList() else buildList<String> {
         listOf(originalTitle, itemName, activeTitle.trim()).forEach { cand ->
             if (cand.isNotBlank() && !cand.equals(query, ignoreCase = true) && none { it.equals(cand, ignoreCase = true) }) {
                 add(cand)

@@ -210,10 +210,13 @@ class OnlineSubtitlesTest {
         assertNull(extractJavCode("沙丘2 Dune Part Two 2024"))
         assertNull(extractJavCode("Movie 1080p H264 S01E02"))
 
-        // 搜索框里是整个标题时,主搜索词换成番号,原标题留作别名
+        // 搜索框里是整个标题时,只用番号搜,不带原标题
         val (q, aliases) = splitSubtitleQueryAndAliases("【ABP-984】中文标题")
         assertEquals("ABP-984", q)
-        assertEquals(listOf("【ABP-984】中文标题"), aliases)
+        assertEquals(emptyList<String>(), aliases)
+        val (q2, aliases2) = splitSubtitleQueryAndAliases("STARS-435 | ウブなふりした超絶倫")
+        assertEquals("STARS-435", q2)
+        assertEquals(emptyList<String>(), aliases2)
 
         // 构造上下文时同样优先番号
         val detail = Json.parseToJsonElement(
@@ -228,6 +231,7 @@ class OnlineSubtitlesTest {
         ).jsonObject
         val ctx = buildOnlineSubtitleContext(detail, "【ABP-984】中文标题", 7200.0)
         assertEquals("ABP-984", ctx.query)
-        assertTrue(ctx.aliases.contains("【ABP-984】中文标题"))
+        assertEquals(emptyList<String>(), ctx.aliases)
+        assertEquals("ABP-984", ctx.initialQueryText())
     }
 }
