@@ -93,6 +93,7 @@ internal data class Person(
     val id: String,
     val name: String,
     val role: String? = null,
+    val type: String = "",
     val imageUrl: String? = null,
 )
 
@@ -185,13 +186,16 @@ fun DetailPage(nav: NavController, entry: NavBackStackEntry) {
                     id = p.str("id") ?: return@mapNotNull null,
                     name = p.str("name") ?: "",
                     role = p.str("role")?.takeIf { r -> r.isNotBlank() },
+                    type = p.str("type_").orEmpty(),
                     imageUrl = p.str("image_url")?.takeIf { r -> r.isNotBlank() }
                         ?: p.str("photo_url")?.takeIf { r -> r.isNotBlank() },
                 )
             }
 
-            // 同演员作品(取第一位演员)
-            people.firstOrNull()?.let { p0 ->
+            // 同演员作品:第一位一般是导演,取第一位演员
+            (people.firstOrNull { it.type == "Actor" }
+                ?: people.getOrNull(1)
+                ?: people.firstOrNull())?.let { p0 ->
                 launch {
                     sameActorName = p0.name
                     sameActor = Item.list(

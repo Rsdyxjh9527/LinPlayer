@@ -9,6 +9,7 @@ import (
 	"path"
 	"regexp"
 	"strings"
+	"sync"
 
 	"linplayer/core/secrets"
 )
@@ -88,7 +89,31 @@ func (s *Service) searchSubtitleCat(ctx context.Context, query string) ([]Subtit
 	if status < 200 || status >= 300 {
 		return nil, fmt.Errorf("SubTitleCat 搜索失败 (HTTP %d)", status)
 	}
-	return s.parseSubtitleCatSearch(string(body), q, target), nil
+	hits := s.parseSubtitleCatSearch(string(body), q, target)
+	// 像迅雷一样一步到位:搜索时就把详情页展开成可直接下载的中文条目,
+	// 不用用户再点「展开」。展开失败的保留原条目可手动展开。
+	const maxExpand = 8
+	out := make([]SubtitleHit, len(hits))
+	copy(out, hits)
+	var wg sync.WaitGroup
+	sem := make(chan struct{}, 4)
+	for i := range hits {
+		if i >= maxExpand {
+			break
+		}
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			sem <- struct{}{}
+			defer func() { <-sem }()
+			children, err := s.expandSubtitleCat(ctx, hits[i])
+			if err == nil && len(children) > 0 {
+				out[i] = children[0] // 简中优先(展开已排序)
+			}
+		}(i)
+	}
+	wg.Wait()
+	return out, nil
 }
 
 func (s *Service) parseSubtitleCatSearch(page, query, referer string) []SubtitleHit {
@@ -129,6 +154,22 @@ func subtitleCatLang(fileName string) (label string, isChinese bool) {
 	stem := strings.ToLower(fileName)
 	if dot := strings.LastIndexByte(stem, '.'); dot > 0 {
 		stem = stem[:dot]
+	}
+	// 文件名带 -ar/-bg 等语种后缀时以后缀为准,别被名字里的 Chinese 误导
+	if i := strings.LastIndexByte(stem, '-'); i >= 0 {
+		suf := stem[i+1:]
+		if len(suf) == 2 && suf != "zh" && suf != "cn" && suf != "tw" && suf != "hk" {
+			switch suf {
+			case "en":
+				return "英语", false
+			case "ja":
+				return "日语", false
+			case "ko":
+				return "韩语", false
+			default:
+				return suf, false
+			}
+		}
 	}
 	switch {
 	case strings.HasSuffix(stem, "-zh-cn") || strings.HasSuffix(stem, "-zh") || strings.Contains(stem, "chinese"):
