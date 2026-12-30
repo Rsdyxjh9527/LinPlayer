@@ -612,11 +612,6 @@ private fun HomeFloatingTopBar(
                 desc = "搜索",
                 onClick = onSearch,
             )
-            TopBarCapsuleIcon(
-                icon = LpIcons.settings,
-                desc = "设置",
-                onClick = onSettings,
-            )
         }
     }
 }

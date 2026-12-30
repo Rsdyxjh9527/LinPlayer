@@ -188,7 +188,7 @@ private fun AggregateHeader(serverCount: Int) {
     }
 }
 
-/** 紧凑 4 列半透明玻璃快捷入口：收藏 / 下载 / 榜单 / 日历。 */
+/** 紧凑 4 列半透明玻璃快捷入口：收藏 / 下载 / 榜单。 */
 @Composable
 private fun Shortcuts(nav: NavController) {
     Row(
@@ -198,7 +198,6 @@ private fun Shortcuts(nav: NavController) {
         Shortcut("收藏", LpIcons.heart, Modifier.weight(1f)) { nav.navigate(Route.Favorites) }
         Shortcut("下载", LpIcons.download, Modifier.weight(1f)) { nav.navigate(Route.Downloads) }
         Shortcut("榜单", LpIcons.trophy, Modifier.weight(1f)) { nav.navigate(Route.Ranking) }
-        Shortcut("日历", LpIcons.calendar, Modifier.weight(1f)) { nav.navigate(Route.Calendar) }
     }
 }
 
