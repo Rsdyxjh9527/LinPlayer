@@ -193,6 +193,7 @@ type SubtitleHit struct {
 	archiveEntry string
 	season       int
 	episode      int
+	targetMs     int64 // 搜索时视频时长,摘要标时长差用
 	titles       string
 	fileName     string
 }

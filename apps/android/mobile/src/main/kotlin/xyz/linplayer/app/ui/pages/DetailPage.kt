@@ -147,6 +147,8 @@ fun DetailPage(nav: NavController, entry: NavBackStackEntry) {
     var curSeason by remember { mutableStateOf<Item?>(null) }
     var episodes by remember { mutableStateOf<List<Item>>(emptyList()) }
     var similar by remember { mutableStateOf<List<Item>>(emptyList()) }
+    var sameActor by remember { mutableStateOf<List<Item>>(emptyList()) }
+    var sameActorName by remember { mutableStateOf("") }
     var people by remember { mutableStateOf<List<Person>>(emptyList()) }
     var favorite by remember { mutableStateOf(false) }
     var played by remember { mutableStateOf(false) }
@@ -188,6 +190,15 @@ fun DetailPage(nav: NavController, entry: NavBackStackEntry) {
                 )
             }
 
+            // 同演员作品(取第一位演员)
+            people.firstOrNull()?.let { p0 ->
+                launch {
+                    sameActorName = p0.name
+                    sameActor = Item.list(
+                        app.block("emby.personItems", args("person_id" to p0.id, "limit" to 24)).valueOrNull,
+                    ).filter { it.id != currentItemId }
+                }
+            }
             val seriesId = o.str("series_id") ?: currentItemId.takeIf { route.type == "Series" }
             // ★ 这两个值都从**详情**里取,在发下一条命令之前就读完(见 check-android-fields.py)
             val wantSeason = o.str("season_id") ?: currentItemId
@@ -722,6 +733,19 @@ fun DetailPage(nav: NavController, entry: NavBackStackEntry) {
                         item("media") {
                             SectionTitle("媒体信息")
                             MediaCards(ver)
+                        }
+                    }
+
+                    // 同演员作品
+                    item("sameActor") {
+                        if (sameActor.isNotEmpty()) {
+                            LpRow(
+                                title = if (sameActorName.isNotBlank()) "同演员 · $sameActorName" else "同演员作品",
+                                items = sameActor,
+                                imageUrl = { app.itemImageUrl(it, "Primary", 330) },
+                                onOpen = { nav.navigate(Route.Detail(it.id, it.type)) },
+                                menu = { cardActions(app, scope, it) },
+                            )
                         }
                     }
 

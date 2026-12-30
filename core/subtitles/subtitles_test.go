@@ -463,7 +463,7 @@ func makeTestZip(t *testing.T, files map[string]string) []byte {
 }
 
 func TestArchiveZipExtractAndZipSlipProtection(t *testing.T) {
-	validSRT := "1\n00:00:01,000 --> 00:00:04,000\n你好世界\n"
+	validSRT := strings.Repeat("1\n00:00:01,000 --> 00:00:04,000\n你好世界\n\n", 30)
 	zipBytes := makeTestZip(t, map[string]string{
 		"../../evil.srt":        validSRT,
 		"__MACOSX/._hidden.srt": validSRT,
@@ -514,7 +514,7 @@ func makeTempVideoFile(t *testing.T, size int) string {
 
 func TestAllSixProvidersWithMockServers(t *testing.T) {
 	ctx := context.Background()
-	validSRT := "1\n00:00:01,000 --> 00:00:04,000\n测试字幕\n"
+	validSRT := strings.Repeat("1\n00:00:01,000 --> 00:00:04,000\n测试字幕\n\n", 30)
 	bmpBytes := makeTestBMP24(8, 4, false, color.RGBA{R: 12, G: 34, B: 56, A: 255})
 	bmpDataURI := "data:image/bmp;base64," + base64.StdEncoding.EncodeToString(bmpBytes)
 

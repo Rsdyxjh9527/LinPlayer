@@ -750,6 +750,11 @@ func FormatSummary(h *SubtitleHit, fileName string, isMovie bool) (string, [8]bo
 	}
 	if h.DurationMs > 0 {
 		parts = append(parts, fmt.Sprintf("%02d:%02d", h.DurationMs/60000, (h.DurationMs/1000)%60))
+		if h.targetMs > 0 {
+			if diff := absInt64(h.DurationMs - h.targetMs); diff > 60_000 {
+				parts = append(parts, fmt.Sprintf("差%d分钟", (diff+30_000)/60_000))
+			}
+		}
 	} else if isMovie && h.Action == ActionDownload {
 		parts = append(parts, "时长未知")
 	}

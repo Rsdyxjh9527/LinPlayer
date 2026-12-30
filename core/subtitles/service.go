@@ -447,20 +447,61 @@ func (s *Service) searchSingle(ctx context.Context, cfg Config, source string, r
 
 	combined := append(downloadable, expandable...)
 	s.probeSizes(ctx, combined)
-	// 番号模式:标题带同一番号的排前面,没带番号的靠后
-	if code := ExtractJavCode(primaryQuery); code != "" {
-		hasCode := func(h SubtitleHit) bool {
-			for _, c := range ExtractJavCodes(h.Title) {
-				if c == code {
-					return true
-				}
-			}
-			return h.ExactMatch
+	// 空壳字幕(探到大小但不足 512B)直接丢弃
+	kept := combined[:0]
+	for _, h := range combined {
+		if h.Action == ActionDownload && h.SizeBytes > 0 && h.SizeBytes < 512 {
+			continue
 		}
-		sort.SliceStable(combined, func(i, j int) bool {
-			return hasCode(combined[i]) && !hasCode(combined[j])
-		})
+		h.targetMs = req.DurationMs
+		kept = append(kept, h)
 	}
+	combined = kept
+	// 质量排序:同番号 > 简中 > 繁中/双语 > 时长接近 > 文件大
+	code := ExtractJavCode(primaryQuery)
+	langRank := func(h SubtitleHit) int {
+		label := LangLabel(h.Lang, h.Title)
+		switch {
+		case strings.Contains(label, "简"):
+			return 0
+		case strings.Contains(label, "繁"), strings.Contains(label, "+"):
+			return 1
+		case strings.Contains(label, "中"):
+			return 2
+		default:
+			return 3
+		}
+	}
+	hasCode := func(h SubtitleHit) bool {
+		if code == "" {
+			return false
+		}
+		for _, c := range ExtractJavCodes(h.Title) {
+			if c == code {
+				return true
+			}
+		}
+		return h.ExactMatch
+	}
+	durDiff := func(h SubtitleHit) int64 {
+		if req.DurationMs <= 0 || h.DurationMs <= 0 {
+			return 1 << 62
+		}
+		return absInt64(h.DurationMs - req.DurationMs)
+	}
+	sort.SliceStable(combined, func(i, j int) bool {
+		a, b := combined[i], combined[j]
+		if hasCode(a) != hasCode(b) {
+			return hasCode(a)
+		}
+		if langRank(a) != langRank(b) {
+			return langRank(a) < langRank(b)
+		}
+		if durDiff(a) != durDiff(b) {
+			return durDiff(a) < durDiff(b)
+		}
+		return a.SizeBytes > b.SizeBytes
+	})
 	_, sess := s.getOrCreateSession(req.SessionID)
 	s.mu.Lock()
 	for i := range combined {

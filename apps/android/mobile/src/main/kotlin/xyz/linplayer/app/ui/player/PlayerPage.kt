@@ -447,7 +447,44 @@ fun PlayerPage(nav: NavController, entry: NavBackStackEntry) {
         )
         val res = runCatching { app.call("subtitles.suggestZh", req).obj() }.getOrNull() ?: return@LaunchedEffect
         if (res.bool("found")) {
-            suggestedSubHit = parseSubtitleHit(res["hit"].obj())
+            val hit = parseSubtitleHit(res["hit"].obj()) ?: return@LaunchedEffect
+            // 直接自动挂载,不再弹浮条等点击;失败才退回浮条手动加载
+            val dlRes = runCatching {
+                app.call(
+                    "subtitles.download",
+                    args("source" to hit.source, "hit_id" to hit.id, "session_id" to subtitleSessionId),
+                ).obj()
+            }
+            val dl = dlRes.getOrNull()?.let { parseDownloadResult(it) }
+            if (dl != null && dl.localPath.isNotBlank()) {
+                attachSubtitleToPlayer(
+                    app = app,
+                    exo = exo,
+                    localPath = dl.localPath,
+                    title = dl.title.ifBlank { hit.displayHeading },
+                    lang = dl.lang.ifBlank { hit.langLabel.ifBlank { hit.lang } },
+                    source = hit.source,
+                    asSecondary = false,
+                ).onSuccess { loaded ->
+                    loadedOnlineSubs = loadedOnlineSubs.filterNot { it.key == loaded.key } + loaded
+                    runCatching {
+                        app.call(
+                            "subtitles.remember",
+                            args(
+                                "key" to subtitleMemoryKey(app.session.value?.server, activeItemId),
+                                "local_path" to loaded.localPath,
+                                "title" to loaded.title,
+                                "lang" to loaded.lang,
+                                "source" to loaded.source,
+                                "is_secondary" to loaded.isSecondary,
+                            ),
+                        )
+                    }
+                    app.toast("已自动匹配字幕：${loaded.title}", ToastKind.Ok)
+                }.onFailure { suggestedSubHit = hit }
+            } else {
+                suggestedSubHit = hit
+            }
         }
     }
 
