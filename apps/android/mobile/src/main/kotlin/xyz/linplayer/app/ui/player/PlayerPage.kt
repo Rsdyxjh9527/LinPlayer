@@ -271,6 +271,7 @@ fun PlayerPage(nav: NavController, entry: NavBackStackEntry) {
         val gen = ++playGeneration
         everMoved = false; buffering = true; position = 0.0; bufferedPosition = 0.0; duration = 0.0; openFailed = false; failReason = null
         Libass.reset()
+        xyz.linplayer.app.ui.player.ExternalCues.deactivate()
         // 跨服换源:先把活动服务器切过去,字幕记忆/详情才不会按旧服查
         if (!serverId.isNullOrBlank() && serverId != app.session.value?.server) {
             runCatching { app.call("account.setActiveServer", args("server_id" to serverId)) }

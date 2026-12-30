@@ -563,7 +563,19 @@ fun ExoSubtitles(player: ExoPlayer, m: Modifier = Modifier) {
         player.addListener(l)
         onDispose { player.removeListener(l) }
     }
-    if (cues.isEmpty()) return
+    var externalText by remember(player) { mutableStateOf<String?>(null) }
+    val externalCues by ExternalCues.cues
+    LaunchedEffect(player, externalCues) {
+        if (externalCues.isEmpty()) {
+            externalText = null
+            return@LaunchedEffect
+        }
+        while (true) {
+            externalText = ExternalCues.textAt(player.currentPosition)
+            kotlinx.coroutines.delay(200)
+        }
+    }
+    if (cues.isEmpty() && externalText.isNullOrBlank()) return
 
     /* 图形字幕平面的真实尺寸,从 cue 自己反推(见 [cueRect])。
        平面和画面不等比正是「字幕被拉伸」的判据 —— 上一轮日志里没有这个数,
@@ -582,7 +594,7 @@ fun ExoSubtitles(player: ExoPlayer, m: Modifier = Modifier) {
            ★ 换算成底部留白,按**画面高度**算而不是写死像素 ——
              写死的话同一个设置在手机和平板上是两个位置。 */
         val bottomPad = 40.dp + maxHeight * SubStyle.bottomPadFraction(SubStyle.position.intValue)
-        if (texts.isNotEmpty()) Column(
+        if (texts.isNotEmpty() || !externalText.isNullOrBlank()) Column(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                 .padding(start = 24.dp, end = 24.dp, bottom = bottomPad),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -590,6 +602,7 @@ fun ExoSubtitles(player: ExoPlayer, m: Modifier = Modifier) {
             texts.forEach { cue ->
                 cue.text?.toString()?.takeIf { it.isNotBlank() }?.let { TextCue(it) }
             }
+            externalText?.takeIf { it.isNotBlank() }?.let { TextCue(it) }
         }
     }
 }

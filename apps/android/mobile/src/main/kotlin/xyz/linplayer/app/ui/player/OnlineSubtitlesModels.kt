@@ -178,6 +178,7 @@ data class LoadedOnlineSubtitle(
     val source: String,
     val isSecondary: Boolean,
     val isLibassExo: Boolean = false,
+    val isExternalCue: Boolean = false,
 )
 
 // ── JSON 解析 ─────────────────────────────────────────────────────────────────
@@ -522,6 +523,21 @@ internal suspend fun attachSubtitleToPlayer(
                 )
             }
         }
+        if (low.endsWith(".srt") || low.endsWith(".vtt") || low.endsWith(".webvtt")) {
+            val bytes = withContext(Dispatchers.IO) { File(localPath).readBytes() }
+            if (xyz.linplayer.app.ui.player.ExternalCues.activate(label, bytes)) {
+                return@runCatching LoadedOnlineSubtitle(
+                    key = "$localPath#cue",
+                    trackId = "cue:$localPath",
+                    title = label,
+                    lang = lang,
+                    localPath = localPath,
+                    source = source,
+                    isSecondary = false,
+                    isExternalCue = true,
+                )
+            }
+        }
         val mime = when {
             low.endsWith(".vtt") || low.endsWith(".webvtt") -> MimeTypes.TEXT_VTT
             low.endsWith(".ttml") || low.endsWith(".xml") -> MimeTypes.APPLICATION_TTML
@@ -585,6 +601,8 @@ internal suspend fun removeLoadedSubtitle(
                 )
             }
         }
+    } else if (entry.isExternalCue) {
+        xyz.linplayer.app.ui.player.ExternalCues.deactivate()
     } else if (entry.isLibassExo) {
         Libass.deactivate()
     } else {
