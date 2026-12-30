@@ -93,7 +93,7 @@ func (s *Service) searchSubtitleCat(ctx context.Context, query string) ([]Subtit
 	hits := s.parseSubtitleCatSearch(string(body), q, target)
 	// 像迅雷一样一步到位:搜索时就把详情页展开成可直接下载的中文条目,
 	// 不用用户再点「展开」。展开失败的保留原条目可手动展开。
-	const maxExpand = 8
+	const maxExpand = 4
 	out := make([]SubtitleHit, len(hits))
 	copy(out, hits)
 	var wg sync.WaitGroup

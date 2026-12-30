@@ -23,6 +23,10 @@ func (s *Service) probeSizes(ctx context.Context, hits []SubtitleHit) {
 		if h.SizeBytes > 0 || h.Action != ActionDownload || h.rawURL == "" {
 			continue
 		}
+		// SubTitleCat 经中转逐个下载探大小太慢,跳过(大小不显示)
+		if h.Source == SourceSubtitleCat {
+			continue
+		}
 		if !strings.HasPrefix(h.rawURL, "http://") && !strings.HasPrefix(h.rawURL, "https://") {
 			continue
 		}
@@ -45,13 +49,13 @@ func (s *Service) probeSizes(ctx context.Context, hits []SubtitleHit) {
 	if len(jobs) == 0 {
 		return
 	}
-	if len(jobs) > 40 {
-		jobs = jobs[:40]
+	if len(jobs) > 16 {
+		jobs = jobs[:16]
 	}
 	// 总时限:慢源别拖住整个搜索结果,探不到大小就不显示
-	ctx, cancelAll := context.WithTimeout(ctx, 3*time.Second)
+	ctx, cancelAll := context.WithTimeout(ctx, 1200*time.Millisecond)
 	defer cancelAll()
-	sem := make(chan struct{}, 6)
+	sem := make(chan struct{}, 16)
 	var wg sync.WaitGroup
 	for _, idx := range jobs {
 		wg.Add(1)
