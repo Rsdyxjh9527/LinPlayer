@@ -19,6 +19,7 @@ import (
 
 	"linplayer/core/httpx"
 	"linplayer/core/paths"
+	"linplayer/core/secrets"
 )
 
 type downloadedRecord struct {
@@ -604,6 +605,11 @@ func (s *Service) downloadDirectHit(ctx context.Context, hit SubtitleHit, sessio
 	}
 	if hit.referer != "" {
 		hdr.Set("Referer", hit.referer)
+	}
+	if hit.Source == SourceSubtitleCat {
+		if tok := secrets.StcRelayToken(); tok != "" && strings.Contains(hit.rawURL, ":26560/stc/") {
+			hdr.Set("Authorization", "Bearer "+tok)
+		}
 	}
 
 	rawBytes, status, err := s.httpGetBytes(ctx, cli, hit.rawURL, hdr, MaxArchiveBytes)

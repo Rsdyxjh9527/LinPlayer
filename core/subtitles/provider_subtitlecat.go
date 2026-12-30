@@ -4,16 +4,23 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"path"
 	"regexp"
 	"strings"
+
+	"linplayer/core/secrets"
 )
 
 // SubTitleCat 字幕源:subtitlecat.com 网页搜索 + 详情页多语种字幕文件。
 // 中文字幕多为机翻(zh-CN / zh-TW),展开时只保留中文,没有中文才返回全部语种。
 
 const defaultSubtitleCatBase = "https://subtitlecat.com"
+
+// 中转基址:subtitlecat.com 在部分网络直连不了,经自有服务器中转
+// (只放行该站搜索/详情/字幕文件,Bearer 鉴权)。构建带令牌才启用。
+const subtitleCatRelayBase = "http://sg-sgp12.altare.global:26560/stc"
 
 var (
 	reSubtitleCatEntry = regexp.MustCompile(`(?is)<a[^>]+href=["']((?:https?://(?:www\.)?subtitlecat\.com)?/?subs/[^"']+\.html)["'][^>]*>(.*?)</a>`)
@@ -24,7 +31,18 @@ func (s *Service) subtitleCatBase() string {
 	if s.subtitleCatBaseOverride != "" {
 		return strings.TrimRight(s.subtitleCatBaseOverride, "/")
 	}
+	if secrets.StcRelayToken() != "" {
+		return subtitleCatRelayBase
+	}
 	return defaultSubtitleCatBase
+}
+
+func subtitleCatHeaders() http.Header {
+	h := subHDBrowserHeaders(defaultSubtitleCatBase)
+	if tok := secrets.StcRelayToken(); tok != "" {
+		h.Set("Authorization", "Bearer "+tok)
+	}
+	return h
 }
 
 func (s *Service) resolveSubtitleCatURL(raw string) (string, bool) {
@@ -38,7 +56,11 @@ func (s *Service) resolveSubtitleCatURL(raw string) (string, bool) {
 	}
 	host := strings.ToLower(u.Hostname())
 	if s.subtitleCatBaseOverride == "" && host != "subtitlecat.com" && host != "www.subtitlecat.com" {
-		return "", false
+		// 中转基址的相对链接解析后落在中转主机上,放行它
+		if !(secrets.StcRelayToken() != "" && u.Scheme+"://"+u.Host == "http://sg-sgp12.altare.global:26560" && strings.HasPrefix(u.Path, "/stc/subs/")) {
+			return "", false
+		}
+		return u.String(), true
 	}
 	if u.Scheme != "https" && s.subtitleCatBaseOverride == "" {
 		return "", false
@@ -52,7 +74,7 @@ func (s *Service) searchSubtitleCat(ctx context.Context, query string) ([]Subtit
 		return nil, errors.New("请填写有效片名")
 	}
 	target := s.subtitleCatBase() + "/index.php?search=" + url.QueryEscape(q)
-	body, status, err := s.httpGetBytes(ctx, s.apiClient, target, subHDBrowserHeaders(s.subtitleCatBase()), 4*1024*1024)
+	body, status, err := s.httpGetBytes(ctx, s.apiClient, target, subtitleCatHeaders(), 4*1024*1024)
 	if err != nil {
 		return nil, err
 	}
@@ -124,7 +146,7 @@ func (s *Service) expandSubtitleCat(ctx context.Context, hit SubtitleHit) ([]Sub
 	if target == "" {
 		return nil, errors.New("缺少 SubTitleCat 详情页地址")
 	}
-	body, status, err := s.httpGetBytes(ctx, s.apiClient, target, subHDBrowserHeaders(s.subtitleCatBase()), 4*1024*1024)
+	body, status, err := s.httpGetBytes(ctx, s.apiClient, target, subtitleCatHeaders(), 4*1024*1024)
 	if err != nil {
 		return nil, err
 	}

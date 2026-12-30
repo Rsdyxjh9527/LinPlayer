@@ -23,9 +23,10 @@ import (
 // 不注入时是空串 —— 那是**合法状态**(本地构建),对应的功能应当明说「此构建没有凭据」,
 // 而不是装作没数据。
 var (
-	dandanAppID     string
-	dandanSecretEnc string
-	tmdbKeyEnc      string
+	dandanAppID      string
+	dandanSecretEnc  string
+	tmdbKeyEnc       string
+	stcRelayTokenEnc string
 )
 
 // 内置默认 TMDB 混淆载荷(AES-256-CBC/PKCS7,可由编译期 -ldflags tmdbKeyEnc 覆盖)。
@@ -120,6 +121,9 @@ func TMDBKey() string {
 	}
 	return decrypt(builtinTMDBPayload)
 }
+
+// StcRelayToken SubTitleCat 服务器中转令牌(密文注入)。空 = 直连 subtitlecat.com。
+func StcRelayToken() string { return decrypt(stcRelayTokenEnc) }
 
 // TMDBConfigured 这个构建带没带 TMDB 密钥。判据是**解得出明文**:密文非空但解不开时
 // 说「配了」,请求就会带着空 key 出去,拿回一句看不懂的鉴权失败。
