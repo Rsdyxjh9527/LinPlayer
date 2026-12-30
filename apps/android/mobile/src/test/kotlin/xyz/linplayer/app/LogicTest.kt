@@ -373,7 +373,7 @@ class LogicTest {
      * 画面比例。上一版交给 `Modifier.aspectRatio`,对不对只有真机肉眼看得出来,
      * 用户为「画面被拉伸」报了两轮 —— 所以算式必须在这里能跑。
      */
-    @Test fun `画面比例四档各算各的`() {
+    @Test fun `画面比例五档各算各的`() {
         // 宽屏手机横过来放 16:9:高度贴边,左右留黑
         val src = videoRect(2400, 1080, 16f / 9f, VideoFit.Source)
         assertEquals(1080, src.height)
@@ -382,13 +382,16 @@ class LogicTest {
         val por = videoRect(1080, 2400, 16f / 9f, VideoFit.Source)
         assertEquals(1080, por.width)
         assertEquals(608, por.height)
-        // 铺满 = 保持比例放大裁切:两边都不小于容器,比例不变
+        // 自适应 = 铺满裁切:两边都不小于容器
         val cov = videoRect(2400, 1080, 16f / 9f, VideoFit.Cover)
         assertTrue("铺满档必须盖住整个容器,宽=${cov.width} 高=${cov.height}",
             cov.width >= 2400 && cov.height >= 1080)
-        assertEquals(16f / 9f, cov.width.toFloat() / cov.height, 0.01f)
-        assertEquals("铺满", VideoFit.Cover.label)
-        assertEquals("cover", VideoFit.Cover.mpvRatio)
+        // 铺满 = 拉伸填满整个容器,不管片源比例
+        val fill = videoRect(2400, 1080, 4f / 3f, VideoFit.Fill)
+        assertEquals(2400, fill.width)
+        assertEquals(1080, fill.height)
+        assertEquals("铺满", VideoFit.Fill.label)
+        assertEquals("-2", VideoFit.Fill.mpvRatio)
         // 强制档不看片源比例
         assertEquals(1440, videoRect(2400, 1080, 16f / 9f, VideoFit.R4x3).width)
         // 首帧之前比例还不知道:先铺满,别算出一块 0
