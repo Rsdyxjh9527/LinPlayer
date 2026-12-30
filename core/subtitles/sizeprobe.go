@@ -16,6 +16,31 @@ import (
 )
 
 func (s *Service) probeSizes(ctx context.Context, hits []SubtitleHit) {
+	// 只填已缓存的大小;未探的丢后台,不让搜索等它
+	var pending []SubtitleHit
+	for i := range hits {
+		h := &hits[i]
+		if h.SizeBytes > 0 || h.Action != ActionDownload || h.rawURL == "" {
+			continue
+		}
+		s.sizeCacheMu.Lock()
+		if s.sizeCache == nil {
+			s.sizeCache = map[string]int64{}
+		}
+		if v, ok := s.sizeCache[h.rawURL]; ok {
+			h.SizeBytes = v
+			s.sizeCacheMu.Unlock()
+			continue
+		}
+		s.sizeCacheMu.Unlock()
+		pending = append(pending, *h)
+	}
+	if len(pending) > 0 {
+		go s.probeSizesBlocking(context.Background(), pending)
+	}
+}
+
+func (s *Service) probeSizesBlocking(ctx context.Context, hits []SubtitleHit) {
 	type job struct{ idx int }
 	var jobs []int
 	for i := range hits {
