@@ -834,11 +834,17 @@ func FilterByJavCode(hits []SubtitleHit, code string) []SubtitleHit {
 			out = append(out, h)
 			continue
 		}
+		// 放宽:标题带同一番号的留,没带番号的(哈希名/中文名)也留,
+		// 只丢带了别的番号的 —— 那种才是明确牛头不对马嘴。
+		conflict := false
 		for _, c := range ExtractJavCodes(h.Title) {
-			if c == code {
-				out = append(out, h)
+			if c != code {
+				conflict = true
 				break
 			}
+		}
+		if !conflict {
+			out = append(out, h)
 		}
 	}
 	return out

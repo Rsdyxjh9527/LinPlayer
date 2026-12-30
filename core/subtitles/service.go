@@ -439,6 +439,20 @@ func (s *Service) searchSingle(ctx context.Context, cfg Config, source string, r
 	}
 
 	combined := append(downloadable, expandable...)
+	// 番号模式:标题带同一番号的排前面,没带番号的靠后
+	if code := ExtractJavCode(primaryQuery); code != "" {
+		hasCode := func(h SubtitleHit) bool {
+			for _, c := range ExtractJavCodes(h.Title) {
+				if c == code {
+					return true
+				}
+			}
+			return h.ExactMatch
+		}
+		sort.SliceStable(combined, func(i, j int) bool {
+			return hasCode(combined[i]) && !hasCode(combined[j])
+		})
+	}
 	_, sess := s.getOrCreateSession(req.SessionID)
 	s.mu.Lock()
 	for i := range combined {

@@ -465,13 +465,13 @@ func makeTestZip(t *testing.T, files map[string]string) []byte {
 func TestArchiveZipExtractAndZipSlipProtection(t *testing.T) {
 	validSRT := "1\n00:00:01,000 --> 00:00:04,000\n你好世界\n"
 	zipBytes := makeTestZip(t, map[string]string{
-		"../../evil.srt":         validSRT,
-		"__MACOSX/._hidden.srt":  validSRT,
-		"readme.txt":             "not a subtitle",
-		"broken.srt":             "<html>404</html>",
-		"Show.S01E01.chs.srt":    validSRT,
-		"Show.S01E02.chs.ass":    "[Events]\nDialogue: 0,0:00:01.00,0:00:04.00,Default,,0,0,0,,第二集\n",
-		"Show.S01E02.en.srt":     validSRT,
+		"../../evil.srt":        validSRT,
+		"__MACOSX/._hidden.srt": validSRT,
+		"readme.txt":            "not a subtitle",
+		"broken.srt":            "<html>404</html>",
+		"Show.S01E01.chs.srt":   validSRT,
+		"Show.S01E02.chs.ass":   "[Events]\nDialogue: 0,0:00:01.00,0:00:04.00,Default,,0,0,0,,第二集\n",
+		"Show.S01E02.en.srt":    validSRT,
 	})
 	if got := DetectArchiveFormat("pack.bin", zipBytes); got != "zip" {
 		t.Fatalf("DetectArchiveFormat = %q, want zip", got)
@@ -877,8 +877,9 @@ func TestJavCodeStrictFilter(t *testing.T) {
 		{Title: "95B8F5E98633F847AE68748AE90A21DB2E65FD60.srt", Action: ActionDownload},
 		{Title: "hash.srt", Action: ActionDownload, ExactMatch: true},
 	}
+	// 放宽后:只丢带别的番号的(STARS-436),同番号/中文名/哈希名都留
 	got := FilterByJavCode(hits, "STARS-435")
-	if len(got) != 3 {
+	if len(got) != 5 {
 		t.Fatalf("got %d hits: %v", len(got), got)
 	}
 	// 番号搜索时标题显示真实文件名,不拿搜索词冒充

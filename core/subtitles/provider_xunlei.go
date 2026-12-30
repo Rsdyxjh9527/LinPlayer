@@ -118,7 +118,36 @@ func (s *Service) searchXunlei(ctx context.Context, req SearchRequest, query str
 		}
 	}
 
-	// 2. 按片名搜索（全场景可用）。
+	// 2. 按片名搜索（全场景可用）。番号要多搜一种写法:
+	// 迅雷按名匹配对分隔符敏感,实测 STARS-435 只回 6 条无关结果,
+	// STARS435 回 18 条且名字都带番号。两种写法都搜、合并去重。
+	queries := []string{q}
+	if code := ExtractJavCode(q); code != "" {
+		if noSep := strings.ReplaceAll(code, "-", ""); noSep != q {
+			queries = append([]string{noSep}, queries...)
+		}
+	}
+	for _, query := range queries {
+		list, err := s.searchXunleiByName(ctx, query)
+		if err != nil {
+			if len(hits) == 0 && query == queries[len(queries)-1] {
+				return nil, err
+			}
+			continue
+		}
+		for _, h := range list {
+			if !seen[h.rawURL] {
+				seen[h.rawURL] = true
+				hits = append(hits, h)
+			}
+		}
+	}
+	return hits, nil
+}
+
+func (s *Service) searchXunleiByName(ctx context.Context, q string) ([]SubtitleHit, error) {
+	var hits []SubtitleHit
+	seen := make(map[string]bool)
 	base := s.xunleiSearchBase
 	if base == "" {
 		base = defaultXunleiSearchBase
