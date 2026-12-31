@@ -277,7 +277,6 @@ internal fun Osd(
                     OsdAction("音频") { onPanel("audio") }
                     OsdAction("字幕") { onPanel("subtitle") }
                     OsdAction("弹幕", activeDot = danmakuEnabled) { onPanel("danmaku") }
-                    OsdAction("源") { onPanel("source") }
                     pluginPanels.forEach { p ->
                         OsdAction(
                             label = p.title.ifBlank { p.target },
