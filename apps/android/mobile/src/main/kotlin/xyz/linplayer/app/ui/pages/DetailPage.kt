@@ -13,6 +13,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -591,15 +596,29 @@ fun DetailPage(nav: NavController, entry: NavBackStackEntry) {
                                 }
                             }
                             bigStill?.let { idx ->
-                                androidx.compose.ui.window.Dialog(onDismissRequest = { bigStill = null }) {
-                                    NetImage(
-                                        app.backdropUrl(currentItemId, idx, 1080),
-                                        "剧照 ${idx + 1}",
-                                        Modifier.fillMaxWidth()
-                                            .clip(RoundedCornerShape(LpRadius.card))
-                                            .pressable(onClick = { bigStill = null }),
-                                        corner = LpRadius.card,
-                                    )
+                                androidx.compose.ui.window.Dialog(
+                                    onDismissRequest = { bigStill = null },
+                                    properties = DialogProperties(usePlatformDefaultWidth = false),
+                                ) {
+                                    val pagerState = rememberPagerState(initialPage = idx, pageCount = { stillCount })
+                                    Column(Modifier.fillMaxWidth()) {
+                                        HorizontalPager(state = pagerState, modifier = Modifier.fillMaxWidth()) { page ->
+                                            NetImage(
+                                                app.backdropUrl(currentItemId, page, 1080),
+                                                "剧照 ${page + 1}",
+                                                Modifier.fillMaxWidth()
+                                                    .aspectRatio(16f / 9f)
+                                                    .pressable(onClick = { bigStill = null }),
+                                                corner = LpRadius.card,
+                                                scale = ContentScale.Fit,
+                                            )
+                                        }
+                                        Text(
+                                            "${pagerState.currentPage + 1} / $stillCount",
+                                            modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = Sp.x8),
+                                            color = androidx.compose.ui.graphics.Color.White,
+                                        )
+                                    }
                                 }
                             }
                         }
