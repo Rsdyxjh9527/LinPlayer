@@ -317,14 +317,6 @@ fun SettingsPage(nav: NavController) {
                     )
                     InsetHairline(Sp.x48)
                     SettingsRow(
-                        label = "弹幕",
-                        icon = LpIcons.danmaku,
-                        value = danmakuSummary,
-                        arrow = true,
-                        onClick = { nav.navigate(Route.SettingsSub("danmaku")) },
-                    )
-                    InsetHairline(Sp.x48)
-                    SettingsRow(
                         label = "截屏",
                         icon = LpIcons.camera,
                         value = shotSummary,

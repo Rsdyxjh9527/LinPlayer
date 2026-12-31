@@ -276,7 +276,6 @@ internal fun Osd(
                     if (hasEpisodes) OsdAction("选集") { onPanel("episodes") }
                     OsdAction("音频") { onPanel("audio") }
                     OsdAction("字幕") { onPanel("subtitle") }
-                    OsdAction("弹幕", activeDot = danmakuEnabled) { onPanel("danmaku") }
                     pluginPanels.forEach { p ->
                         OsdAction(
                             label = p.title.ifBlank { p.target },
