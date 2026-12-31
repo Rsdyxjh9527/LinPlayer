@@ -269,19 +269,7 @@ internal fun OnlineSubtitlesTab(
             onSubtitleAttached(loaded)
             // 视频字幕记忆:下次播放同一视频直接挂载
             scope.launch {
-                runCatching {
-                    app.call(
-                        "subtitles.remember",
-                        args(
-                            "key" to subtitleMemoryKey(app.session.value?.server, itemId),
-                            "local_path" to loaded.localPath,
-                            "title" to loaded.title,
-                            "lang" to loaded.lang,
-                            "source" to loaded.source,
-                            "is_secondary" to loaded.isSecondary,
-                        ),
-                    )
-                }
+                rememberSubtitleMemory(app, app.session.value?.server, itemId, activeTitle, loaded)
             }
             val role = if (loaded.isSecondary) "副字幕" else "主字幕"
             app.toast("已挂载为$role：${loaded.title}", ToastKind.Ok)

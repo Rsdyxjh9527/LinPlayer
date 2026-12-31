@@ -402,9 +402,13 @@ fun PlayerPage(nav: NavController, entry: NavBackStackEntry) {
     // 视频字幕记忆:上次给这个视频加载过的在线字幕,起播后直接挂载
     LaunchedEffect(activeItemId, everMoved, engine) {
         if (!everMoved || loadedOnlineSubs.isNotEmpty()) return@LaunchedEffect
-        val key = subtitleMemoryKey(app.session.value?.server, activeItemId)
-        val res = runCatching { app.call("subtitles.recall", args("key" to key)).obj() }
-            .getOrNull() ?: return@LaunchedEffect
+        var foundRes: kotlinx.serialization.json.JsonObject? = null
+        for (key in subtitleMemoryKeys(app.session.value?.server, activeItemId, activeTitle)) {
+            val r = runCatching { app.call("subtitles.recall", args("key" to key)).obj() }.getOrNull()
+            if (r?.get("primary").obj()?.bool("found") == true) { foundRes = r; break }
+            if (foundRes == null) foundRes = r
+        }
+        val res = foundRes ?: return@LaunchedEffect
         for (slot in listOf("primary")) {
             val e = res[slot].obj() ?: continue
             if (!e.bool("found")) continue
@@ -478,19 +482,7 @@ fun PlayerPage(nav: NavController, entry: NavBackStackEntry) {
                     asSecondary = false,
                 ).onSuccess { loaded ->
                     loadedOnlineSubs = loadedOnlineSubs.filterNot { it.key == loaded.key } + loaded
-                    runCatching {
-                        app.call(
-                            "subtitles.remember",
-                            args(
-                                "key" to subtitleMemoryKey(app.session.value?.server, activeItemId),
-                                "local_path" to loaded.localPath,
-                                "title" to loaded.title,
-                                "lang" to loaded.lang,
-                                "source" to loaded.source,
-                                "is_secondary" to loaded.isSecondary,
-                            ),
-                        )
-                    }
+                    rememberSubtitleMemory(app, app.session.value?.server, activeItemId, activeTitle, loaded)
                     app.toast("已自动匹配字幕：${loaded.title}", ToastKind.Ok)
                 }.onFailure { suggestedSubHit = hit }
             } else {
@@ -915,14 +907,13 @@ fun PlayerPage(nav: NavController, entry: NavBackStackEntry) {
                 loadedOnlineSubs = loadedOnlineSubs.filterNot { it.key == removed.key }
                 // 手动移除 = 忘掉这份记忆,下次不再自动挂
                 scope.launch {
-                    runCatching {
-                        app.call(
-                            "subtitles.forgetMemory",
-                            args(
-                                "key" to subtitleMemoryKey(app.session.value?.server, activeItemId),
-                                "is_secondary" to removed.isSecondary,
-                            ),
-                        )
+                    for (key in subtitleMemoryKeys(app.session.value?.server, activeItemId, activeTitle)) {
+                        runCatching {
+                            app.call(
+                                "subtitles.forgetMemory",
+                                args("key" to key, "is_secondary" to removed.isSecondary),
+                            )
+                        }
                     }
                 }
             },
@@ -1026,19 +1017,7 @@ fun PlayerPage(nav: NavController, entry: NavBackStackEntry) {
                                     ).onSuccess { loaded ->
                                         loadedOnlineSubs = loadedOnlineSubs.filterNot { it.key == loaded.key } + loaded
                                         scope.launch {
-                                            runCatching {
-                                                app.call(
-                                                    "subtitles.remember",
-                                                    args(
-                                                        "key" to subtitleMemoryKey(app.session.value?.server, activeItemId),
-                                                        "local_path" to loaded.localPath,
-                                                        "title" to loaded.title,
-                                                        "lang" to loaded.lang,
-                                                        "source" to loaded.source,
-                                                        "is_secondary" to loaded.isSecondary,
-                                                    ),
-                                                )
-                                            }
+                                            rememberSubtitleMemory(app, app.session.value?.server, activeItemId, activeTitle, loaded)
                                         }
                                         suggestedSubHit = null
                                         app.toast("已加载推荐字幕：${loaded.title}", ToastKind.Ok)

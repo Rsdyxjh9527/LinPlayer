@@ -655,6 +655,41 @@ internal suspend fun copyLocalSubtitleToCache(
 internal fun subtitleMemoryKey(server: String?, itemId: String): String =
     "${server.orEmpty()}|$itemId"
 
+/**
+ * 番号记忆键:同一部片在分类库/精选合集是两个条目 id,服务器地址写法也可能变,
+ * 只按 id 记会「更新后字幕记忆没了」。有番号时优先按番号记/读,旧 id 键作兜底。
+ */
+internal fun subtitleMemoryKeys(server: String?, itemId: String, title: String): List<String> {
+    val code = extractJavCode(title)
+    val byId = subtitleMemoryKey(server, itemId)
+    return if (code != null) listOf("code|$code", byId) else listOf(byId)
+}
+
+/** 按番号键 + 旧 id 键双写字幕记忆。 */
+internal suspend fun rememberSubtitleMemory(
+    app: xyz.linplayer.app.data.AppState,
+    server: String?,
+    itemId: String,
+    title: String,
+    loaded: LoadedOnlineSubtitle,
+) {
+    for (key in subtitleMemoryKeys(server, itemId, title)) {
+        runCatching {
+            app.call(
+                "subtitles.remember",
+                args(
+                    "key" to key,
+                    "local_path" to loaded.localPath,
+                    "title" to loaded.title,
+                    "lang" to loaded.lang,
+                    "source" to loaded.source,
+                    "is_secondary" to loaded.isSecondary,
+                ),
+            )
+        }
+    }
+}
+
 /** 已启用字幕源排前面(聚合恒第一),其余保持原顺序。 */
 internal fun orderSourcesEnabledFirst(
     sources: List<OnlineSubSourceOption>,
