@@ -162,13 +162,10 @@ func finalizeUHDLogin(ctx context.Context, uhdBase, username, password, displayN
 	for _, l := range acc.Lines {
 		localserve.AllowDefault(l.URL, http.Header{"Authorization": {token}})
 	}
-	// 自动将 UHD 官方弹幕 API 回填到软件弹幕源配置，用户无需手动复制填写
-	danmuURL := SyncDanmuSource(&acc)
 
 	return map[string]any{
 		"server":      uhdBase,
 		"api_base":    apiBase,
-		"danmu_url":   danmuURL,
 		"user_id":     acc.UserID,
 		"user_name":   acc.UserName,
 		"expires_at":  expiresAt,
@@ -236,8 +233,6 @@ func RegisterCommands() {
 		if err != nil {
 			return nil, err
 		}
-		// 顺便刷新并确保 UHD 弹幕 API 已回填到当前活动线路
-		SyncDanmuSource(acc)
 		out, err := defaultAdapter.client.Traffic(ctx, acc.ActiveLineURL(), acc.Token)
 		if err != nil {
 			return nil, classifyUHDErr(err)

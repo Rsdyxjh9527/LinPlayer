@@ -220,7 +220,6 @@ fun SettingsPage(nav: NavController) {
 
     var pluginEntries by remember { mutableStateOf<List<JsonObject>>(emptyList()) }
     var pluginCount by remember { mutableStateOf<Int?>(null) }
-    var danmakuCount by remember { mutableStateOf<Int?>(null) }
     var cfActiveCount by remember { mutableStateOf<Int?>(null) }
     var cacheLabel by remember { mutableStateOf<String?>(null) }
     var syncSummary by remember { mutableStateOf<String?>(null) }
@@ -237,10 +236,6 @@ fun SettingsPage(nav: NavController) {
         launch {
             pluginCount = runCatching { app.call("plugin.list") }.getOrNull().obj()
                 ?.get("plugins").arr().size
-        }
-        launch {
-            danmakuCount = runCatching { app.call("danmaku.getDanmakuConfig") }.getOrNull().arr()
-                .mapNotNull { it.obj() }.count { !it.bool("official") }
         }
         launch {
             cfActiveCount = runCatching { app.call("prefs.cfProxyStatus") }.getOrNull().arr().size
@@ -288,11 +283,6 @@ fun SettingsPage(nav: NavController) {
         if (UiPrefs.shotTime.value) add("时间")
         if (UiPrefs.shotLogo.value) add("艺术字")
     }.joinToString(" · ").ifEmpty { "默认" }
-    val danmakuSummary = when (val n = danmakuCount) {
-        null -> null
-        0 -> "官方源"
-        else -> "$n 个自建源"
-    }
     val cfSummary = when (val n = cfActiveCount) {
         null -> null
         0 -> "未启用"
@@ -426,7 +416,6 @@ internal fun canonicalSettingsGroup(raw: String): String = when (raw) {
     "player", "mpvconf", "prefetch" -> "player"
     "online_subtitles", "subtitles" -> "online_subtitles"
     "cf" -> "cf"
-    "danmaku" -> "danmaku"
     "shot" -> "shot"
     "appearance" -> "appearance"
     "sync", "blocked", "cloudsync", "webdav" -> "sync"
@@ -446,7 +435,6 @@ fun SettingsSubPage(nav: NavController, entry: NavBackStackEntry) {
         "player" -> "播放与字幕"
         "online_subtitles" -> "在线字幕"
         "cf" -> "CF 优选"
-        "danmaku" -> "弹幕"
         "shot" -> "截屏"
         "appearance" -> "外观"
         "sync" -> "同步与内容"
@@ -473,7 +461,6 @@ fun SettingsSubPage(nav: NavController, entry: NavBackStackEntry) {
                     )
                     "online_subtitles" -> OnlineSubtitlesSettingsPanel()
                     "cf" -> CfOptimizePanel()
-                    "danmaku" -> DanmakuSettingsPanel()
                     "shot" -> ShotPanel()
                     "appearance" -> AppearancePanel()
                     "sync" -> SyncAndContentPanel()
@@ -485,7 +472,6 @@ fun SettingsSubPage(nav: NavController, entry: NavBackStackEntry) {
             val anchor = when (group) {
                 "appearance" -> "settings.appearance"
                 "player" -> "settings.playback"
-                "danmaku" -> "settings.danmaku"
                 "storage" -> "settings.storage"
                 "about" -> "settings.about"
                 else -> null

@@ -1,6 +1,6 @@
 package player
 
-// 本包自己注册 `player.*` 与 `danmaku.*`。
+// 本包自己注册 `player.*`。
 //
 // 命令归属跟着实现走 —— 不搞一个中央的大 switch。
 // 现有 Rust 版最痛的一处正是「桌面与安卓是两份手工拷贝的命令层」,
@@ -17,7 +17,6 @@ import (
 
 // RegisterCommands 由 lp_init 调用。
 func RegisterCommands(version string) {
-	registerDanmakuFeed()
 	registerPrefsCommands(version)
 	registerTransport()
 	registerWarmCommands()

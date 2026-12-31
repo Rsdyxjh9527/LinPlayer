@@ -418,7 +418,7 @@ private fun LineRow(name: String, url: String, dot: Color, latency: String, late
 @Composable
 fun DraftSettings(companion: Boolean) {
     val t = tvType
-    val cats = listOf("通用", "播放", "跳过片头片尾", "字幕与音轨", "弹幕", "网络", "同步", "存储", "关于")
+    val cats = listOf("通用", "播放", "跳过片头片尾", "字幕与音轨", "网络", "同步", "存储", "关于")
     val sel = if (companion) 0 else 1
     RailShell(current = 6) {
         Row(Modifier.contentArea()) {

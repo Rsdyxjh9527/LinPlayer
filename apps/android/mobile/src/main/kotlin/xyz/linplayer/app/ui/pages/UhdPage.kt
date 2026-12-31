@@ -275,7 +275,6 @@ fun UhdPage(nav: NavController) {
     // 1. 概览状态
     var traffic by remember { mutableStateOf<JsonObject?>(null) }
     var sub by remember { mutableStateOf<JsonObject?>(null) }
-    var danmuSynced by remember { mutableStateOf(false) }
     var serverId by remember { mutableStateOf("") }
     var lines by remember { mutableStateOf<List<UhdLineRow>>(emptyList()) }
     var linesLoaded by remember { mutableStateOf(false) }
@@ -346,11 +345,6 @@ fun UhdPage(nav: NavController) {
         linesLoaded = true
     }
 
-    suspend fun loadDanmuState() {
-        val list = runCatching { app.call("danmaku.getDanmakuConfig") }.getOrNull().arr().mapNotNull { it.obj() }
-        danmuSynced = list.any { it.str("id") == "uhd-builtin" && !it.str("api_url").isNullOrBlank() }
-    }
-
     suspend fun loadOverview() {
         statusErr = ""
         runCatching { app.call("uhd.traffic") }
@@ -360,7 +354,6 @@ fun UhdPage(nav: NavController) {
             .onSuccess { sub = it.obj() }
             .onFailure { if (statusErr.isEmpty()) statusErr = "套餐读取失败：${it.message ?: "请稍后重试"}" }
         loadAccountLines(preserveResults = true)
-        loadDanmuState()
     }
 
     suspend fun loadLibraryPrefs() {
@@ -449,8 +442,7 @@ fun UhdPage(nav: NavController) {
                 runCatching { app.call("uhd.traffic") }
                 app.refreshSession()
                 loadAccountLines(preserveResults = true)
-                loadDanmuState()
-                app.toast("已切换至「${line.name}」并同步弹幕源", ToastKind.Ok)
+                app.toast("已切换至「${line.name}」", ToastKind.Ok)
             }.onFailure { app.report(it) }
         }
     }
@@ -465,18 +457,7 @@ fun UhdPage(nav: NavController) {
                 .onSuccess {
                     app.refreshSession()
                     loadOverview()
-                    app.toast("已刷新播放线路并同步弹幕源", ToastKind.Ok)
-                }
-                .onFailure { app.report(it) }
-        }
-    }
-
-    fun syncDanmu() {
-        scope.launch {
-            runCatching { app.call("uhd.traffic") }
-                .onSuccess {
-                    loadDanmuState()
-                    app.toast("官方弹幕源已同步", ToastKind.Ok)
+                    app.toast("已刷新播放线路", ToastKind.Ok)
                 }
                 .onFailure { app.report(it) }
         }
@@ -696,10 +677,8 @@ fun UhdPage(nav: NavController) {
                         bottomPad = bottomPad,
                         traffic = traffic,
                         sub = sub,
-                        danmuSynced = danmuSynced,
                         lines = lines,
                         linesLoaded = linesLoaded,
-                        onSyncDanmu = ::syncDanmu,
                         onSyncLines = ::syncLines,
                         onSelectLine = ::selectLine,
                         onJumpSpeedTest = { tab = 2 },
@@ -975,10 +954,8 @@ private fun UhdOverviewTab(
     bottomPad: androidx.compose.ui.unit.Dp,
     traffic: JsonObject?,
     sub: JsonObject?,
-    danmuSynced: Boolean,
     lines: List<UhdLineRow>,
     linesLoaded: Boolean,
-    onSyncDanmu: () -> Unit,
     onSyncLines: () -> Unit,
     onSelectLine: (UhdLineRow) -> Unit,
     onJumpSpeedTest: () -> Unit,
@@ -1104,7 +1081,7 @@ private fun UhdOverviewTab(
 
             Hairline()
 
-            // 三项紧凑元信息：到期日 / 续费规则 / 官方弹幕源状态
+            // 两项紧凑元信息：到期日 / 续费规则
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1123,13 +1100,6 @@ private fun UhdOverviewTab(
                     }
                     Text(renewText, color = c.fg2, style = LpType.meta, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                UhdStatusPill(
-                    label = if (danmuSynced) "官方弹幕源已同步" else "同步弹幕源",
-                    fg = if (danmuSynced) c.ok else c.fg2,
-                    bg = if (danmuSynced) c.okDim else c.s2,
-                    showDot = danmuSynced,
-                    onClick = onSyncDanmu,
-                )
             }
         }
 

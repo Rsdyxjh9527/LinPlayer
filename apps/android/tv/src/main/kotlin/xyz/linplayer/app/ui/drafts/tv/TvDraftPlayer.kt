@@ -103,7 +103,6 @@ private fun BoxScope.OsdBottom(playFocused: Boolean, barFocused: Boolean = false
             Row(horizontalArrangement = Arrangement.spacedBy(TvSp.x8)) {
                 TvButton("字幕", LpIcons.sub)
                 TvButton("音轨", LpIcons.audio)
-                TvButton("弹幕", LpIcons.danmaku)
                 TvButton("选集", LpIcons.list)
                 TvButton("更多", LpIcons.more)
             }

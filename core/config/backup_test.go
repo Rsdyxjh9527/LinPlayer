@@ -183,12 +183,6 @@ func TestEncodeBackup_SettingsOnlyStripsAll6Secrets(t *testing.T) {
 	p.AITranslate = &ai
 	p.SubScale = 1.8
 	_ = c.SetPrefs(p)
-	c.DanmakuSources = json.RawMessage(`[
-		{"id":"uhd-builtin","name":"UHD","api_url":"https://uhd.example/api/v1/danmu/uhd-tok-secret"},
-		{"id":"custom-path","name":"Path","api_url":"https://danmu.example/api/v1/danmu/path-tok-secret"},
-		{"id":"custom-query","name":"Query","api_url":"https://danmu.example/search?token=query-tok-secret"},
-		{"id":"public","name":"公共源","api_url":"https://public.danmu.example"}
-	]`)
 
 	// 1. withAccounts=false：必须剥离全部 6 类凭据
 	shareBytes, stripped, err := EncodeBackupWithReport(c, 100, false, true)
@@ -202,15 +196,13 @@ func TestEncodeBackup_SettingsOnlyStripsAll6Secrets(t *testing.T) {
 		"proxy-user-secret", "proxy-pass-secret",
 		"sk-ai-key-secret",
 		"afdian-order-secret-999",
-		"uhd-builtin", "uhd-tok-secret", "path-tok-secret", "query-tok-secret",
-		"/api/v1/danmu/",
 	} {
 		if strings.Contains(shareStr, secret) {
 			t.Fatalf("仅导出设置泄露了敏感内容 %q:\n%s", secret, shareStr)
 		}
 	}
 	// 非敏感设置必须保留
-	if !strings.Contains(shareStr, `"127.0.0.1"`) || !strings.Contains(shareStr, `"https://public.danmu.example"`) || !strings.Contains(shareStr, `"sub_scale":1.8`) {
+	if !strings.Contains(shareStr, `"127.0.0.1"`)  || !strings.Contains(shareStr, `"sub_scale":1.8`) {
 		// 缩进后 JSON 嵌套为字符串或对象，再解析校验
 		var m map[string]any
 		_ = json.Unmarshal(shareBytes, &m)
@@ -220,9 +212,6 @@ func TestEncodeBackup_SettingsOnlyStripsAll6Secrets(t *testing.T) {
 		pc := ParseProxy(st.Proxy)
 		if pc.Host != "127.0.0.1" || pc.Port != 7890 || pc.Username != "" || pc.Password != "" {
 			t.Fatalf("代理脱敏结果异常: %+v", pc)
-		}
-		if !strings.Contains(string(st.DanmakuSources), "https://public.danmu.example") {
-			t.Fatalf("公共弹幕源不应被误删: %s", st.DanmakuSources)
 		}
 		if !strings.Contains(string(st.Prefs), "1.8") {
 			t.Fatalf("非敏感偏好 sub_scale 不应丢失: %s", st.Prefs)
@@ -234,7 +223,7 @@ func TestEncodeBackup_SettingsOnlyStripsAll6Secrets(t *testing.T) {
 	}
 	for _, want := range []string{
 		"trakt_token", "bangumi_token", "proxy_credentials",
-		"ai_api_key", "calendar_unlock_order", "uhd_danmaku_token",
+		"ai_api_key", "calendar_unlock_order",
 	} {
 		if !gotStripped[want] {
 			t.Fatalf("stripped_secrets 缺少 %q，实得 %v", want, stripped)
@@ -281,7 +270,6 @@ func TestApplyBackup_NoBlindOverwriteAndAnchorActive(t *testing.T) {
 		AccountList:      []Account{accA, accB},
 		Active:           &idxB,
 		Prefs:            json.RawMessage(`{"default_speed":1.25,"local_only_key":"keep-me","sub_scale":1.5}`),
-		DanmakuSources:   json.RawMessage(`[{"id":"d1","name":"D1","api_url":"https://d1.example"}]`),
 		Proxy:            json.RawMessage(`{"type":"http","host":"127.0.0.1","port":7890}`),
 		SyncTrakt:        json.RawMessage(`{"access_token":"keep-trakt"}`),
 		SyncBangumi:      json.RawMessage(`{"access_token":"keep-bgm"}`),
@@ -289,7 +277,7 @@ func TestApplyBackup_NoBlindOverwriteAndAnchorActive(t *testing.T) {
 
 	// 构造一份旧/残缺备份：
 	// - 缺 companion_enabled
-	// - proxy / sync_trakt / sync_bangumi / danmaku_sources 显式为 JSON null
+	// - proxy / sync_trakt / sync_bangumi 显式为 JSON null
 	// - prefs 仅含 sub_scale=2.0
 	// - 账号列表包含同服（大小写+尾斜杠变体）且缺少 remark/uhd_mode，外加一台新服务器
 	incA := Account{Server: "https://A.Example/", Token: "tok-a-new", UserID: "u1", UserName: "a-new"}
@@ -298,7 +286,6 @@ func TestApplyBackup_NoBlindOverwriteAndAnchorActive(t *testing.T) {
 	container[backupSettingsKey] = json.RawMessage(`{
 		"prefs": {"sub_scale": 2.0},
 		"proxy": null,
-		"danmaku_sources": null,
 		"sync_trakt": null,
 		"sync_bangumi": null
 	}`)
@@ -307,7 +294,7 @@ func TestApplyBackup_NoBlindOverwriteAndAnchorActive(t *testing.T) {
 	if !p.HasAccounts || p.Accounts != 2 || len(p.AccountNames) != 2 {
 		t.Fatalf("PreviewBackup 账号信息异常: %+v", p)
 	}
-	if !p.HasPrefs || p.HasProxy || p.HasDanmaku || p.HasSyncAccounts || p.HasCompanion || p.HasTheme {
+	if !p.HasPrefs || p.HasProxy || p.HasSyncAccounts || p.HasCompanion || p.HasTheme {
 		t.Fatalf("PreviewBackup 各段存在性异常: %+v", p)
 	}
 
@@ -326,9 +313,6 @@ func TestApplyBackup_NoBlindOverwriteAndAnchorActive(t *testing.T) {
 	}
 	if !strings.Contains(string(local.SyncTrakt), "keep-trakt") || !strings.Contains(string(local.SyncBangumi), "keep-bgm") {
 		t.Fatalf("JSON null 不应清空本地同步账号: trakt=%s bgm=%s", local.SyncTrakt, local.SyncBangumi)
-	}
-	if !strings.Contains(string(local.DanmakuSources), "https://d1.example") {
-		t.Fatalf("JSON null 不应清空本地弹幕源: %s", local.DanmakuSources)
 	}
 
 	// Prefs 段级 merge：sub_scale 更新，local_only_key 与 default_speed 保留

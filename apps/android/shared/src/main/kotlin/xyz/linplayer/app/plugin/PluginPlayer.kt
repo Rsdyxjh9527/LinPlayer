@@ -39,7 +39,7 @@ object PluginPlayer {
      */
     fun phoneKind(panel: String, hasExo: Boolean): String = when (panel) {
         "subtitles" -> "subtitle"
-        "audio", "danmaku", "episodes", "more" -> panel
+        "audio", "episodes", "more" -> panel
         "lines" -> "source"
         // 画面增强是 mpv 的 glsl-shaders;Exo 那条路上开了也是空转,不如说清楚
         "enhance" -> if (hasExo) no("当前是 Exo 内核,没有画面增强这一档") else "quality"
@@ -50,7 +50,7 @@ object PluginPlayer {
     /** SDK 的 `PlayerPanel` → TV 端面板名。 */
     fun tvKind(panel: String): String = when (panel) {
         "subtitles" -> "sub"
-        "audio", "danmaku", "episodes", "more" -> panel
+        "audio", "episodes", "more" -> panel
         // 这三项在 TV 上没有独立侧栏,直接开会开出一个空面板
         "speed", "enhance", "lines" -> no("TV 端「$panel」在「更多」面板里,请用 openPanel('more')")
         else -> no("安卓 TV 端没有「$panel」这个面板")

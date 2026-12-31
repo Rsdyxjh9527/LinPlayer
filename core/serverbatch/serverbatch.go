@@ -42,14 +42,13 @@ type Line struct {
 // ★ 用户名和密码是指针:**「没有这个键」和「键在但是空串」是两件事**。
 // 深链里 `?user=` 显式给空串意味着「链接缺用户名」,不能回落到文本里解出来的那个。
 type Block struct {
-	Username     *string `json:"username"`
-	Password     *string `json:"password"`
-	Lines        []Line  `json:"lines"`
-	DanmakuLines []Line  `json:"danmaku_lines"`
+	Username *string `json:"username"`
+	Password *string `json:"password"`
+	Lines    []Line  `json:"lines"`
 }
 
 // IsEmpty 一条线路都没有 = 这个块没用。
-func (b *Block) IsEmpty() bool { return len(b.Lines) == 0 && len(b.DanmakuLines) == 0 }
+func (b *Block) IsEmpty() bool { return len(b.Lines) == 0 }
 
 // DeepLink 深链 `linplayer://add-server?...` 的解析结果。
 //
@@ -162,7 +161,7 @@ func ParseShareText(text string) []Block {
 			}
 			if matchesAny(key, userKeys) {
 				// 新用户名 → 当前块已有内容就开新块(一段文本里多个账号)。
-				if current.Username != nil || len(current.Lines) > 0 || len(current.DanmakuLines) > 0 {
+				if current.Username != nil || len(current.Lines) > 0 {
 					flush(&blocks, &current, &pendingLabel)
 				}
 				current.Username = sptr(stripNote(value))
@@ -207,11 +206,10 @@ func addURL(b *Block, label *string, u string) {
 	} else {
 		name = hostOf(u)
 	}
-	isDanmaku := looksDanmaku(label) || looksDanmaku(&u)
-	target := &b.Lines
-	if isDanmaku {
-		target = &b.DanmakuLines
+	if looksDanmaku(label) || looksDanmaku(&u) {
+		return // 弹幕功能已移除,分享文本里的弹幕链接直接忽略
 	}
+	target := &b.Lines
 	for _, l := range *target {
 		if l.URL == u {
 			return // 去重
@@ -433,7 +431,7 @@ func deepLinkTarget(raw, want string) (queryParams, bool) {
 
 // ParseDeepLink 解析 `linplayer://add-server?...`。
 //
-// 形式一(结构化):`?name=&user=&pwd=&line=&line=&danmaku=`
+// 形式一(结构化):`?name=&user=&pwd=&line=&line=`
 // 形式二(整段分享文本):`?text=<urlencoded>`,此时仍可用 `?user=`/`?pwd=`
 // 覆盖文本里解出的凭据。
 //
@@ -471,19 +469,14 @@ func blockFromQuery(q queryParams) *Block {
 		}
 		return &bs[0]
 	}
-	lineURLs, danmakuURLs := q.all("line"), q.all("danmaku")
-	if len(lineURLs) == 0 && len(danmakuURLs) == 0 {
+	lineURLs := q.all("line")
+	if len(lineURLs) == 0 {
 		return nil
 	}
 	b := &Block{Username: q.last("user"), Password: q.last("pwd")}
 	for _, u := range lineURLs {
 		if u = strings.TrimSpace(u); u != "" {
 			b.Lines = append(b.Lines, Line{Name: hostOf(NormalizeURL(u)), URL: u})
-		}
-	}
-	for _, u := range danmakuURLs {
-		if u = strings.TrimSpace(u); u != "" {
-			b.DanmakuLines = append(b.DanmakuLines, Line{Name: "弹幕", URL: u})
 		}
 	}
 	return b

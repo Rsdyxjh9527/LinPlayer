@@ -315,9 +315,6 @@ func enabledBlobs(s Scopes) []string {
 	if s.Credentials {
 		out = append(out, "credentials")
 	}
-	if s.Danmaku {
-		out = append(out, "danmaku_sources")
-	}
 	if s.History {
 		out = append(out, "history")
 	}

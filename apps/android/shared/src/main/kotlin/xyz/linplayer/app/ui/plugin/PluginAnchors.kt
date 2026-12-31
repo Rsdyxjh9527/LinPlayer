@@ -49,7 +49,7 @@ object PluginAnchors {
      */
     val Settings = listOf(
         "settings", "settings.appearance", "settings.playback",
-        "settings.subtitle", "settings.danmaku", "settings.storage", "settings.about",
+        "settings.subtitle", "settings.storage", "settings.about",
     )
 
     /** 凭据页不开放(D407):这两个锚点上的分节一律不画,挡了要留日志。 */

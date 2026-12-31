@@ -3,7 +3,7 @@ package account
 // 批量解析添加服务器 + `linplayer://` 深链。
 //
 // 解析本身在 core/serverbatch(纯逻辑),
-// 这里只负责**编排**:逐块逐线路试登录、落盘、并弹幕源。
+// 这里只负责**编排**:逐块逐线路试登录、落盘。
 
 import (
 	"context"
@@ -14,7 +14,6 @@ import (
 
 	"linplayer/core/bus"
 	"linplayer/core/config"
-	"linplayer/core/danmaku"
 	"linplayer/core/emby"
 	"linplayer/core/serverbatch"
 )
@@ -58,40 +57,6 @@ func serverLines(b *serverbatch.Block) []config.ServerLine {
 		})
 	}
 	return out
-}
-
-// mergeDanmakuLines 把块里的弹幕线路并进全局弹幕源,追加在现有源之后。
-//
-// ★ 按 id 去重:id 是削掉尾斜杠的地址 —— 同一份分享文本重复导入不产生重影。
-func mergeDanmakuLines(b *serverbatch.Block) {
-	if len(b.DanmakuLines) == 0 {
-		return
-	}
-	list := danmaku.LoadSources()
-	changed := false
-	for _, l := range b.DanmakuLines {
-		api := serverbatch.NormalizeURL(l.URL)
-		id := strings.TrimRight(api, "/")
-		dup := false
-		for _, x := range list {
-			if x.ID == id {
-				dup = true
-				break
-			}
-		}
-		if dup {
-			continue
-		}
-		// ★ 鉴权方式默认「无」,用户可以在弹幕设置里改。
-		//   **表里的顺序就是优先级** —— 追加在最后,不抢现有源的位置。
-		list = append(list, danmaku.SourceConfig{
-			ID: id, Name: l.Name, APIURL: api, AuthType: danmaku.AuthNone,
-		})
-		changed = true
-	}
-	if changed {
-		_ = danmaku.SaveSources(list)
-	}
 }
 
 func registerBatchCommands() {
@@ -202,7 +167,6 @@ func registerBatchCommands() {
 					acc.Password = &pw
 				}
 				c.Upsert(acc)
-				mergeDanmakuLines(b)
 				if err := commit(c); err != nil {
 					return nil, err
 				}

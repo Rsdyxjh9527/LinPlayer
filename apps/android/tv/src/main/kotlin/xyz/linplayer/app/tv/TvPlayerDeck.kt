@@ -91,7 +91,6 @@ import xyz.linplayer.app.tv.kit.tvType
 import xyz.linplayer.app.ui.pages.Version
 import xyz.linplayer.app.ui.pages.fmtTime
 import xyz.linplayer.app.ui.pages.langCn
-import xyz.linplayer.app.ui.player.DanmakuStyle
 import xyz.linplayer.app.ui.player.exoCurrent
 import xyz.linplayer.app.ui.player.exoTracks
 import xyz.linplayer.app.ui.theme.LpIcons
@@ -139,7 +138,7 @@ private fun endTimeLabel(remainingSecs: Double, speed: Double): String? {
  * - 遥控器 ↓ 第 2 下：进度条轻盈上移，下方滑出「版本选择栏」
  * - 遥控器 ↓ 第 3 下：滑出「集选择栏」
  * - 遥控器 ↓ 第 4 下：滑出「季度栏」
- * - 遥控器 ↓ 第 5 下：滑出「杂项栏」（字幕 / 音轨 / 倍速 / 弹幕 / 画面比例 / 章节 / 画面增强 / 线路 / 跳过 / 内核 / 信息）
+ * - 遥控器 ↓ 第 5 下：滑出「杂项栏」（字幕 / 音轨 / 倍速 / 画面比例 / 章节 / 画面增强 / 线路 / 跳过 / 内核 / 信息）
  * - 遥控器 ↑：逐级收拢回上一层直至隐藏
  */
 @Composable
@@ -331,7 +330,6 @@ private fun BoxScope.PlayerTopHeader(ui: PlayerUi, exo: ExoPlayer?, onSkip: () -
             )
             Spacer(Modifier.height(6.dp))
             val sub = activeSubName(ui, exo)
-            val dmCount = if (DanmakuStyle.enabled.value) DanmakuStyle.layout.value?.items?.size ?: 0 else 0
             val net = deckSpeedText(ui.netSpeed)
             Row(
                 horizontalArrangement = Arrangement.spacedBy(TvSp.x8),
@@ -339,7 +337,6 @@ private fun BoxScope.PlayerTopHeader(ui: PlayerUi, exo: ExoPlayer?, onSkip: () -
             ) {
                 ui.spec.takeIf { it.isNotBlank() }?.let { HeaderPill(it, TvC.fg, Color(0x88000000)) }
                 sub?.let { HeaderPill("字幕 · $it", Color(0xE6FFFFFF), Color(0x7A000000)) }
-                if (dmCount > 0) HeaderPill("弹幕 · $dmCount", TvC.acc, Color(0x88141418))
                 if (ui.speed != 1.0) HeaderPill("${ui.speed}x", TvC.acc, Color(0x991C1608))
                 net?.let {
                     Text(
@@ -475,7 +472,6 @@ private fun DeckSeekBar(ui: PlayerUi, focused: Boolean) {
             width = DeckBarW,
             chapters = ui.chapters.map { frac(it.first) }.filter { it in 0.001f..0.999f },
             intro = ui.intro?.let { frac(it.start)..frac(it.endInclusive) },
-            heat = ui.heat,
             preview = ui.preview?.let(::frac),
             previewLabel = ui.preview?.let(::fmtTime) ?: "",
             previewThumb = bmp?.let { b -> { Image(b, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) } },
@@ -988,21 +984,10 @@ private fun MiscDeckShelf(
     @Suppress("UNUSED_EXPRESSION") ui.exoTrackTick
     val subName = activeSubName(ui, exo)
     val audioName = activeAudioName(ui, exo)
-    val dmOn = DanmakuStyle.enabled.value
-    val dmCount = DanmakuStyle.layout.value?.items?.size ?: 0
-    val dmValue = when {
-        !dmOn -> "已关闭"
-        dmCount > 0 -> "$dmCount 条"
-        else -> "已开启"
-    }
-
     val tiles = buildList {
         add(MiscTile("sub", "字幕", subName ?: "关闭", LpIcons.sub, active = subName != null) { onPanel("sub") })
         add(MiscTile("audio", "音轨", audioName ?: "默认", LpIcons.audio) { onPanel("audio") })
         add(MiscTile("speed", "倍速", "${ui.speed}x", LpIcons.forward, active = ui.speed != 1.0) { onPanel("speed") })
-        if (!local) {
-            add(MiscTile("danmaku", "弹幕", dmValue, LpIcons.danmaku, active = dmOn) { onPanel("danmaku") })
-        }
         add(MiscTile("ratio", "画面比例", ui.fit.label, LpIcons.aspect, active = ui.fit != xyz.linplayer.app.ui.player.VideoFit.Source) { onPanel("ratio") })
         if (ui.chapters.isNotEmpty()) {
             add(MiscTile("chapter", "章节", "共 ${ui.chapters.size} 节", LpIcons.chapter) { onPanel("chapter") })

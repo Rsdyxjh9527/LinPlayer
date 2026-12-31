@@ -21,13 +21,13 @@ class PluginNavTest {
         listOf("home", "aggregate", "library", "detail", "search", "history", "favorites",
             "downloads", "ranking", "calendar", "servers", "player", "plugins", "settings",
             "settings.extensions", "server.add", "login", "settings.account",
-            "settings.appearance", "settings.playback", "settings.danmaku",
+            "settings.appearance", "settings.playback",
             "settings.storage", "settings.about")
             .forEach { assertNotNull(it, xyz.linplayer.app.officialRoute(it, none)) }
     }
 
     @Test fun 手机没有的页面回null不是回首页() {
-        listOf("person", "settings.network", "settings.developer", "aggregate.nope")
+        listOf("person", "settings.network", "settings.developer", "settings.danmaku", "aggregate.nope")
             .forEach { assertNull(it, xyz.linplayer.app.officialRoute(it, none)) }
     }
 

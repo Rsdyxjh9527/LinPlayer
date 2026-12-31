@@ -121,12 +121,6 @@ object LinPlayerCommandNames {
         "player.setMpvConf",
         "player.setMute",
         "player.setPause",
-        "player.danmakuSet",
-        "player.setDanmakuEnabled",
-        "player.setDanmakuStyle",
-        "player.getDanmakuStyle",
-        "player.danmakuLayout",
-        "player.danmakuHeatmap",
         "player.setPlaybackPrefs",
         "player.setScreenshotDir",
         "player.setSecondarySub",
@@ -195,23 +189,6 @@ object LinPlayerCommandNames {
         "source.favorites",
         "source.history",
         "source.linkSwitch",
-        "danmaku.autoLoad",
-        "danmaku.cacheClear",
-        "danmaku.cacheSize",
-        "danmaku.episodes",
-        "danmaku.filter",
-        "danmaku.getDanmakuConfig",
-        "danmaku.getOfficialDanmaku",
-        "danmaku.importBlocklist",
-        "danmaku.load",
-        "danmaku.loadLocal",
-        "danmaku.match",
-        "danmaku.lastMatch",
-        "danmaku.minAutoScore",
-        "danmaku.search",
-        "danmaku.setDanmakuConfig",
-        "danmaku.getBlockwords",
-        "danmaku.setBlockwords",
         "download.andApplyUpdate",
         "download.clearCompleted",
         "download.enqueue",
@@ -599,7 +576,7 @@ suspend fun LinPlayerCommands.accountTestConnection(args: Map<String, Any?>? = n
 suspend fun LinPlayerCommands.accountUpdateAccount(args: Map<String, Any?>? = null): JsonElement =
     call("account.updateAccount", args)
 
-// ---- 播放器 · player.* (66 条) ----
+// ---- 播放器 · player.* (60 条) ----
 suspend fun LinPlayerCommands.playerAddSubtitle(args: Map<String, Any?>? = null): JsonElement =
     call("player.addSubtitle", args)
 suspend fun LinPlayerCommands.playerChapterInfo(args: Map<String, Any?>? = null): JsonElement =
@@ -644,18 +621,6 @@ suspend fun LinPlayerCommands.playerSetMute(args: Map<String, Any?>? = null): Js
     call("player.setMute", args)
 suspend fun LinPlayerCommands.playerSetPause(args: Map<String, Any?>? = null): JsonElement =
     call("player.setPause", args)
-suspend fun LinPlayerCommands.playerDanmakuSet(args: Map<String, Any?>? = null): JsonElement =
-    call("player.danmakuSet", args)
-suspend fun LinPlayerCommands.playerSetDanmakuEnabled(args: Map<String, Any?>? = null): JsonElement =
-    call("player.setDanmakuEnabled", args)
-suspend fun LinPlayerCommands.playerSetDanmakuStyle(args: Map<String, Any?>? = null): JsonElement =
-    call("player.setDanmakuStyle", args)
-suspend fun LinPlayerCommands.playerGetDanmakuStyle(args: Map<String, Any?>? = null): JsonElement =
-    call("player.getDanmakuStyle", args)
-suspend fun LinPlayerCommands.playerDanmakuLayout(args: Map<String, Any?>? = null): JsonElement =
-    call("player.danmakuLayout", args)
-suspend fun LinPlayerCommands.playerDanmakuHeatmap(args: Map<String, Any?>? = null): JsonElement =
-    call("player.danmakuHeatmap", args)
 suspend fun LinPlayerCommands.playerSetPlaybackPrefs(args: Map<String, Any?>? = null): JsonElement =
     call("player.setPlaybackPrefs", args)
 suspend fun LinPlayerCommands.playerSetScreenshotDir(args: Map<String, Any?>? = null): JsonElement =
@@ -794,42 +759,6 @@ suspend fun LinPlayerCommands.sourceHistory(args: Map<String, Any?>? = null): Js
     call("source.history", args)
 suspend fun LinPlayerCommands.sourceLinkSwitch(args: Map<String, Any?>? = null): JsonElement =
     call("source.linkSwitch", args)
-
-// ---- 弹幕 · danmaku.* (17 条) ----
-suspend fun LinPlayerCommands.danmakuAutoLoad(args: Map<String, Any?>? = null): JsonElement =
-    call("danmaku.autoLoad", args)
-suspend fun LinPlayerCommands.danmakuCacheClear(args: Map<String, Any?>? = null): JsonElement =
-    call("danmaku.cacheClear", args)
-suspend fun LinPlayerCommands.danmakuCacheSize(args: Map<String, Any?>? = null): JsonElement =
-    call("danmaku.cacheSize", args)
-suspend fun LinPlayerCommands.danmakuEpisodes(args: Map<String, Any?>? = null): JsonElement =
-    call("danmaku.episodes", args)
-suspend fun LinPlayerCommands.danmakuFilter(args: Map<String, Any?>? = null): JsonElement =
-    call("danmaku.filter", args)
-suspend fun LinPlayerCommands.danmakuGetDanmakuConfig(args: Map<String, Any?>? = null): JsonElement =
-    call("danmaku.getDanmakuConfig", args)
-suspend fun LinPlayerCommands.danmakuGetOfficialDanmaku(args: Map<String, Any?>? = null): JsonElement =
-    call("danmaku.getOfficialDanmaku", args)
-suspend fun LinPlayerCommands.danmakuImportBlocklist(args: Map<String, Any?>? = null): JsonElement =
-    call("danmaku.importBlocklist", args)
-suspend fun LinPlayerCommands.danmakuLoad(args: Map<String, Any?>? = null): JsonElement =
-    call("danmaku.load", args)
-suspend fun LinPlayerCommands.danmakuLoadLocal(args: Map<String, Any?>? = null): JsonElement =
-    call("danmaku.loadLocal", args)
-suspend fun LinPlayerCommands.danmakuMatch(args: Map<String, Any?>? = null): JsonElement =
-    call("danmaku.match", args)
-suspend fun LinPlayerCommands.danmakuLastMatch(args: Map<String, Any?>? = null): JsonElement =
-    call("danmaku.lastMatch", args)
-suspend fun LinPlayerCommands.danmakuMinAutoScore(args: Map<String, Any?>? = null): JsonElement =
-    call("danmaku.minAutoScore", args)
-suspend fun LinPlayerCommands.danmakuSearch(args: Map<String, Any?>? = null): JsonElement =
-    call("danmaku.search", args)
-suspend fun LinPlayerCommands.danmakuSetDanmakuConfig(args: Map<String, Any?>? = null): JsonElement =
-    call("danmaku.setDanmakuConfig", args)
-suspend fun LinPlayerCommands.danmakuGetBlockwords(args: Map<String, Any?>? = null): JsonElement =
-    call("danmaku.getBlockwords", args)
-suspend fun LinPlayerCommands.danmakuSetBlockwords(args: Map<String, Any?>? = null): JsonElement =
-    call("danmaku.setBlockwords", args)
 
 // ---- 下载 · download.* (9 条) ----
 suspend fun LinPlayerCommands.downloadAndApplyUpdate(args: Map<String, Any?>? = null): JsonElement =

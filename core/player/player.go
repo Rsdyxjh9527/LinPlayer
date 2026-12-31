@@ -898,7 +898,6 @@ func playFile(path string) error {
 	   ensureMpv 全程持着 mpvMu,而 setProp 自己也要拿这把锁 —— 在里面调是死锁。 */
 	applySubStyle()
 	// 弹幕显示设置同理:它决定的是每一帧怎么排,而每次起播都是新的一轮布局
-	loadDanmakuStyle()
 	mpvCallMu.RLock()
 	defer mpvCallMu.RUnlock()
 	h := mpvH

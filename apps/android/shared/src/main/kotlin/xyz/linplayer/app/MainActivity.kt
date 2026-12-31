@@ -168,7 +168,7 @@ open class MainActivity : ComponentActivity() {
                                 )
                             }.onSuccess {
                                 app.refreshSession()
-                                app.toast("已连接 UHD（已自动同步线路与官方弹幕源）", xyz.linplayer.app.data.ToastKind.Ok)
+                                app.toast("已连接 UHD（已自动同步线路）", xyz.linplayer.app.data.ToastKind.Ok)
                             }.onFailure { app.report(it) }
                         }
                     }

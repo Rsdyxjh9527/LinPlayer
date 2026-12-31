@@ -62,8 +62,6 @@ import xyz.linplayer.app.player.ExoMediaMeta
 import xyz.linplayer.app.plugin.PluginPlayer
 import xyz.linplayer.app.ui.pages.Version
 import xyz.linplayer.app.ui.pages.args
-import xyz.linplayer.app.ui.player.DanmakuLayer
-import xyz.linplayer.app.ui.player.DanmakuStyle
 import xyz.linplayer.app.ui.player.ExoSurface
 import xyz.linplayer.app.ui.player.Libass
 import xyz.linplayer.app.ui.player.SubStyle
@@ -76,7 +74,6 @@ import xyz.linplayer.app.ui.player.loadEmbeddedFonts
 import xyz.linplayer.app.ui.player.loadExternalAss
 import xyz.linplayer.app.ui.player.rememberExoPlayer
 import xyz.linplayer.app.ui.player.sampleNetSpeed
-import xyz.linplayer.app.ui.player.startDanmakuFor
 import xyz.linplayer.app.ui.plugin.PluginKeys
 import xyz.linplayer.app.ui.plugin.rememberPluginKeyTaken
 
@@ -145,7 +142,6 @@ internal class PlayerUi {
     var countdown by mutableIntStateOf(5)
     var tracks by mutableStateOf<List<JsonObject>>(emptyList())
     var exoTrackTick by mutableIntStateOf(0)
-    var heat by mutableStateOf<List<Float>>(emptyList())
     var fit by mutableStateOf(VideoFit.Source)
     var versions by mutableStateOf<List<Version>>(emptyList())
     var mediaSourceId by mutableStateOf<String?>(null)
@@ -165,7 +161,6 @@ internal class PlayerUi {
     var itemIsMovie by mutableStateOf(true)
     var itemSeason by mutableIntStateOf(0)
     var itemEpisode by mutableIntStateOf(0)
-    var sourceDanmakuInput by mutableStateOf<JsonObject?>(null)
     val hasEpisodes get() = seasonId != null || seriesId != null
 
     fun onlineSubMediaContext(target: TvRoute.Player): OnlineSubMediaContext {
@@ -342,7 +337,6 @@ fun TvPlayerPage(r: TvRoute.Player) {
         ui.itemIsMovie = true
         ui.itemSeason = 0
         ui.itemEpisode = 0
-        ui.sourceDanmakuInput = null
         Libass.reset()
         runCatching {
             when {
@@ -358,7 +352,6 @@ fun TvPlayerPage(r: TvRoute.Player) {
                         "resume_secs" to (target.resumeAt ?: 0.0))).obj()
                     val lp = r.str("local_path") ?: r.str("path") ?: ""
                     if (lp.isNotBlank()) ui.itemLocalPath = lp
-                    ui.sourceDanmakuInput = r?.get("danmaku_input").obj()
                 }
                 else -> {
                     // 没按过版本确认就不传 media_source_id(§11.2):否则核心层的版本正则整个被跳过
@@ -390,14 +383,6 @@ fun TvPlayerPage(r: TvRoute.Player) {
             ui.failed = e.message ?: "起播失败"
         }
         runCatching { app.call("companion.setNowPlaying", args("title" to target.title)) }
-        launch {
-            startDanmakuFor(
-                app,
-                target.itemId,
-                fallbackTitle = target.title,
-                danmakuInputOverride = ui.sourceDanmakuInput,
-            )
-        }
     }
 
     // 剧集上下文、季度列表、规格行、杂项当前值、章节 / 片头片尾
@@ -761,15 +746,6 @@ fun TvPlayerPage(r: TvRoute.Player) {
             if (!ui.paused && ui.position > 0) runCatching {
                 app.call("emby.reportProgress", args("pos" to ui.position, "paused" to ui.paused))
             }
-        }
-    }
-    // 弹幕密度热力图:跟着弹幕开关、热力图开关、排版和时长走,静态拉取不轮询
-    LaunchedEffect(DanmakuStyle.enabled.value, DanmakuStyle.heatmap.value, DanmakuStyle.layout.value, ui.duration) {
-        ui.heat = if (!DanmakuStyle.enabled.value || !DanmakuStyle.heatmap.value || ui.duration <= 0) emptyList()
-        else runCatching {
-            app.call("player.danmakuHeatmap", args("buckets" to 120, "duration" to ui.duration))
-        }.getOrNull().arr().mapNotNull {
-            (it as? kotlinx.serialization.json.JsonPrimitive)?.content?.toFloatOrNull()
         }
     }
     // 跳过片头 / 片尾:每片各跳一次;倒回去看片头不许被再踹走
@@ -1221,20 +1197,6 @@ fun TvPlayerPage(r: TvRoute.Player) {
     ) {
         if (exo != null) ExoSurface(exo, subOff = subOffPref, fit = ui.fit, m = Modifier.fillMaxSize())
         else VideoSurface(app.core, Modifier.fillMaxSize())
-        val exoClockProvider = remember(exo) { exo?.let { e -> { e.currentPosition / 1000.0 } } }
-        if (DanmakuStyle.enabled.value) DanmakuLayer(
-            layout = DanmakuStyle.layout.value,
-            positionProvider = { ui.position },
-            paused = ui.paused,
-            speed = if (ui.hold) UiPrefs.tvHoldSpeed.value else ui.speed,
-            modifier = Modifier.fillMaxSize(),
-            buffering = ui.buffering,
-            seekEpoch = seekEpoch,
-            mediaKey = target.itemId,
-            clockProvider = exoClockProvider,
-            maxOnScreen = 60,
-        )
-
         /* 插件覆盖层。摆在 OSD **之前**:盖住控制条等于把暂停和进度条一起弄没,
            接管控制条是 `osd[]` 贡献点的事。不声明 interactive 的那批连焦点都进不去。 */
         xyz.linplayer.app.ui.plugin.PlayerOverlays(pluginOverlays, interactive = false)

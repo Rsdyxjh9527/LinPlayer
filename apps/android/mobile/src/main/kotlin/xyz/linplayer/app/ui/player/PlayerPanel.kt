@@ -157,7 +157,6 @@ fun PlayerPanel(
     onSwitchItem: (itemId: String, title: String?, mediaSourceId: String?, serverId: String?, resumeSecs: Double?) -> Unit = { _, _, _, _, _ -> },
     onOnlineSubAttached: (LoadedOnlineSubtitle) -> Unit = {},
     onOnlineSubRemoved: (LoadedOnlineSubtitle) -> Unit = {},
-    onSearch: () -> Unit = {},
     onClose: () -> Unit,
 ) {
     // 退场动画期间保留最后一次内容，避免滑出时闪空
@@ -229,7 +228,6 @@ fun PlayerPanel(
                     onSwitchItem = onSwitchItem,
                     onOnlineSubAttached = onOnlineSubAttached,
                     onOnlineSubRemoved = onOnlineSubRemoved,
-                    onSearch = onSearch,
                     onClose = onClose,
                 )
             }
@@ -256,7 +254,6 @@ private fun DrawerContent(
     onSwitchItem: (String, String?, String?, String?, Double?) -> Unit,
     onOnlineSubAttached: (LoadedOnlineSubtitle) -> Unit,
     onOnlineSubRemoved: (LoadedOnlineSubtitle) -> Unit,
-    onSearch: () -> Unit,
     onClose: () -> Unit,
 ) {
     val app = LocalApp.current
@@ -268,7 +265,6 @@ private fun DrawerContent(
         else -> when (kind) {
             "audio" -> "音频"
             "subtitle", "substyle" -> "字幕"
-            "danmaku" -> "弹幕"
             "source" -> "源与线路"
             "line" -> "线路"
             "episodes" -> "选集"
@@ -358,14 +354,6 @@ private fun DrawerContent(
                 onOnlineSubAttached = onOnlineSubAttached,
                 onOnlineSubRemoved = onOnlineSubRemoved,
                 onClose = onClose,
-                modifier = Modifier.fillMaxWidth().weight(1f),
-            )
-            kind == "danmaku" -> DanmakuPanel(
-                app = app,
-                scope = scope,
-                itemId = itemId,
-                fallbackTitle = activeTitle,
-                onSearch = { onClose(); onSearch() },
                 modifier = Modifier.fillMaxWidth().weight(1f),
             )
             kind == "source" || kind == "line" -> SourceDrawer(
@@ -688,126 +676,6 @@ private fun SubtitleDrawer(
                     }
                 }
             }
-        }
-    }
-}
-
-/* ── 弹幕 ───────────────────────────────────────────────────────────────────── */
-
-@Composable
-private fun DanmakuPanel(
-    app: xyz.linplayer.app.data.AppState,
-    scope: kotlinx.coroutines.CoroutineScope,
-    itemId: String,
-    fallbackTitle: String,
-    onSearch: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    LaunchedEffect(Unit) { DanmakuStyle.load(app) }
-
-    LazyColumn(
-        modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(Sp.x4),
-    ) {
-        item("on") {
-            DrawerRow(
-                label = "显示弹幕",
-                selected = DanmakuStyle.enabled.value,
-                onClick = {
-                    scope.launch { toggleDanmaku(app, itemId, !DanmakuStyle.enabled.value, fallbackTitle = fallbackTitle) }
-                },
-            )
-        }
-        item("search") {
-            DrawerRow("搜索弹幕…", selected = false, trailingChevron = true, onClick = onSearch)
-        }
-        item("again") {
-            DrawerRow("重新匹配这一集", selected = false, onClick = {
-                scope.launch { loadDanmakuFor(app, itemId, loud = true, fallbackTitle = fallbackTitle) }
-            })
-        }
-        item("area") {
-            DrawerRow(
-                label = "滚动范围 · ${DanmakuStyle.areaLabel(DanmakuStyle.area.doubleValue)}",
-                selected = false,
-                onClick = {
-                    scope.launch {
-                        DanmakuStyle.set(app, "area", DanmakuStyle.nextArea(DanmakuStyle.area.doubleValue))
-                    }
-                },
-            )
-        }
-        item("scale") {
-            DrawerStepRow("弹幕缩放", "%.1f×".format(Locale.US, DanmakuStyle.scale.doubleValue)) { up ->
-                scope.launch {
-                    DanmakuStyle.set(app, "scale", DanmakuStyle.step(DanmakuStyle.scale.doubleValue, up, 0.1, 0.1, 3.0))
-                }
-            }
-        }
-        item("opacity") {
-            DrawerStepRow("透明度", "%.0f%%".format(Locale.US, DanmakuStyle.opacity.doubleValue * 100)) { up ->
-                scope.launch {
-                    DanmakuStyle.set(app, "opacity", DanmakuStyle.step(DanmakuStyle.opacity.doubleValue, up, 0.1, 0.1, 1.0))
-                }
-            }
-        }
-        item("speed") {
-            DrawerStepRow("滚动速度", "%.1f×".format(Locale.US, DanmakuStyle.speed.doubleValue)) { up ->
-                scope.launch {
-                    DanmakuStyle.set(app, "speed", DanmakuStyle.step(DanmakuStyle.speed.doubleValue, up, 0.1, 0.1, 3.0))
-                }
-            }
-        }
-        item("top") {
-            DrawerStepRow("置顶行数", DanmakuStyle.topLines.intValue.toString()) { up ->
-                scope.launch {
-                    DanmakuStyle.set(
-                        app,
-                        "top_lines",
-                        (DanmakuStyle.topLines.intValue + if (up) 1 else -1).coerceIn(0, 20),
-                    )
-                }
-            }
-        }
-        item("bottom") {
-            DrawerStepRow("置底行数", DanmakuStyle.bottomLines.intValue.toString()) { up ->
-                scope.launch {
-                    DanmakuStyle.set(
-                        app,
-                        "bottom_lines",
-                        (DanmakuStyle.bottomLines.intValue + if (up) 1 else -1).coerceIn(0, 20),
-                    )
-                }
-            }
-        }
-        item("merge") {
-            DrawerRow(
-                label = "合并重复弹幕",
-                selected = DanmakuStyle.merge.value,
-                onClick = { scope.launch { DanmakuStyle.set(app, "merge", !DanmakuStyle.merge.value) } },
-            )
-        }
-        item("bold") {
-            DrawerRow(
-                label = "粗体弹幕",
-                selected = DanmakuStyle.bold.value,
-                onClick = { scope.launch { DanmakuStyle.set(app, "bold", !DanmakuStyle.bold.value) } },
-            )
-        }
-        item("heat") {
-            DrawerRow(
-                label = "进度条热力图",
-                selected = DanmakuStyle.heatmap.value,
-                onClick = { scope.launch { DanmakuStyle.set(app, "heatmap", !DanmakuStyle.heatmap.value) } },
-            )
-        }
-        item("note") {
-            Text(
-                "行数设成 0 就是这一类不显示。屏蔽词在设置里加。",
-                Modifier.padding(top = Sp.x6),
-                color = DrawerFg3,
-                style = Lp.type.meta,
-            )
         }
     }
 }
@@ -1478,7 +1346,6 @@ private fun MoreDrawer(
         item("hdr_quick") { DrawerSectionTitle("播放控制") }
         item("q_audio") { DrawerRow("音频", selected = false, trailingChevron = true) { onOpen("audio") } }
         item("q_sub") { DrawerRow("字幕与样式", selected = false, trailingChevron = true) { onOpen("subtitle") } }
-        item("q_dm") { DrawerRow("弹幕设置", selected = false, trailingChevron = true) { onOpen("danmaku") } }
         item("q_src") { DrawerRow("源与线路", selected = false, trailingChevron = true) { onOpen("source") } }
 
         if (pluginPanels.isNotEmpty()) {

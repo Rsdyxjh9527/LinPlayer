@@ -51,12 +51,11 @@ type AppConfig struct {
 	// (见 account.go 的 Account.rest)。
 	AccountList []Account `json:"accounts"`
 
-	// 以下字段均已接入对应业务模块（prefs / danmaku / proxy / sync），
+	// 以下字段均已接入对应业务模块（prefs / proxy / sync），
 	// 为避免包间循环依赖在此保留 json.RawMessage 承载。
 	// 因 configTypedKeys 排除了全部已声明顶层键，清空为 nil 后保存不会复活。
-	Prefs          json.RawMessage `json:"prefs,omitempty"`
-	DanmakuSources json.RawMessage `json:"danmaku_sources,omitempty"`
-	Proxy          json.RawMessage `json:"proxy,omitempty"`
+	Prefs json.RawMessage `json:"prefs,omitempty"`
+	Proxy json.RawMessage `json:"proxy,omitempty"`
 	// SyncTrakt / SyncBangumi / SyncDucklog 宿主里连接的同步账号(追剧日历用;同步插件经宿主借用,D365)。
 	SyncTrakt   json.RawMessage `json:"sync_trakt,omitempty"`
 	SyncBangumi json.RawMessage `json:"sync_bangumi,omitempty"`
@@ -136,6 +135,9 @@ func Load() (*AppConfig, error) {
 	}
 	c.unknown = map[string]json.RawMessage{}
 	for k, v := range raw {
+		if k == "danmaku_sources" {
+			continue // 弹幕功能已移除,旧配置残留直接丢弃
+		}
 		if !configTypedKeys[k] {
 			c.unknown[k] = v
 		}
@@ -157,6 +159,9 @@ func (c *AppConfig) marshalLocked() ([]byte, error) {
 	}
 	merged := map[string]json.RawMessage{}
 	for k, v := range c.unknown {
+		if k == "danmaku_sources" {
+			continue
+		}
 		if !configTypedKeys[k] {
 			merged[k] = v
 		}
@@ -243,7 +248,6 @@ func (c *AppConfig) snapshotLocked() *AppConfig {
 		LastExePath:      c.LastExePath,
 		CompanionEnabled: c.CompanionEnabled,
 		Prefs:            cloneRaw(c.Prefs),
-		DanmakuSources:   cloneRaw(c.DanmakuSources),
 		Proxy:            cloneRaw(c.Proxy),
 		SyncTrakt:        cloneRaw(c.SyncTrakt),
 		SyncBangumi:      cloneRaw(c.SyncBangumi),

@@ -29,7 +29,6 @@ const realShapeFixture = `{
   "active": 0,
   "prefs": {"audio_lang": null, "sub_lang": "chi", "sub_enabled": true,
             "version_regex": "", "sub_regex": "", "audio_regex": ""},
-  "danmaku_sources": [],
   "proxy": {"type": "none", "host": "", "port": 0, "username": "", "password": "", "proxy_media": false},
   "sync_trakt": null,
   "sync_bangumi": null,
@@ -141,7 +140,7 @@ func TestSave_未接的字段原样保留(t *testing.T) {
 	if err := json.Unmarshal(b, &m); err != nil {
 		t.Fatalf("保存后的文件必须是合法 JSON: %v", err)
 	}
-	for _, k := range []string{"accounts", "prefs", "proxy", "danmaku_sources",
+	for _, k := range []string{"accounts", "prefs", "proxy",
 		"plugin_sources", "sync_trakt", "sync_bangumi"} {
 		if _, ok := m[k]; !ok {
 			t.Fatalf("★ 保存把还没移植的键 %q 抹掉了", k)
@@ -241,7 +240,7 @@ func TestAppConfig_ClearOmitEmptyDoesNotResurrect(t *testing.T) {
 		t.Fatal(err)
 	}
 	if c.LastExePath == "" || len(c.SyncTrakt) == 0 || len(c.SyncBangumi) == 0 ||
-		len(c.Proxy) == 0 || len(c.DanmakuSources) == 0 || len(c.Prefs) == 0 {
+		len(c.Proxy) == 0 || len(c.Prefs) == 0 {
 		t.Fatalf("前提不成立: 初始字段未完整加载")
 	}
 
@@ -250,7 +249,6 @@ func TestAppConfig_ClearOmitEmptyDoesNotResurrect(t *testing.T) {
 	c.SyncTrakt = nil
 	c.SyncBangumi = nil
 	c.Proxy = nil
-	c.DanmakuSources = nil
 	c.Prefs = nil
 	if err := c.Save(); err != nil {
 		t.Fatal(err)
@@ -273,9 +271,6 @@ func TestAppConfig_ClearOmitEmptyDoesNotResurrect(t *testing.T) {
 	if reloaded.Proxy != nil {
 		t.Fatalf("proxy 复活了: %s", reloaded.Proxy)
 	}
-	if reloaded.DanmakuSources != nil {
-		t.Fatalf("danmaku_sources 复活了: %s", reloaded.DanmakuSources)
-	}
 	if reloaded.Prefs != nil {
 		t.Fatalf("prefs 复活了: %s", reloaded.Prefs)
 	}
@@ -289,7 +284,7 @@ func TestAppConfig_ClearOmitEmptyDoesNotResurrect(t *testing.T) {
 	if err := json.Unmarshal(rawBytes, &m); err != nil {
 		t.Fatal(err)
 	}
-	for _, k := range []string{"last_exe_path", "sync_trakt", "sync_bangumi", "proxy", "danmaku_sources", "prefs"} {
+	for _, k := range []string{"last_exe_path", "sync_trakt", "sync_bangumi", "proxy", "prefs"} {
 		if _, exists := m[k]; exists {
 			t.Fatalf("已清空键 %q 仍残留在磁盘 JSON 中: %s", k, m[k])
 		}

@@ -165,7 +165,7 @@ fun MihomoGroup(overlay: Overlay) {
         )
         PanelItem(
             "播放流走 Mihomo 代理",
-            sub = "关闭后仅 API、封面、字幕与弹幕走代理，视频直连播放",
+            sub = "关闭后仅 API、封面与字幕走代理，视频直连播放",
             switch = cfg.proxyMedia,
             modifier = Modifier.memo("set.mh.media"),
             onClick = {

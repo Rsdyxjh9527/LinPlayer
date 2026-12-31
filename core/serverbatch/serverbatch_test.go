@@ -58,9 +58,6 @@ func TestParseShareText_真实分享文本(t *testing.T) {
 	if !reflect.DeepEqual(pairs(b.Lines), want) {
 		t.Fatalf("线路 = %v,想要 %v(括号备注要剥掉,顺序=登录尝试顺序)", pairs(b.Lines), want)
 	}
-	if got := pairs(b.DanmakuLines); !reflect.DeepEqual(got, [][2]string{{"弹幕 API", "https://danmu.example.org/api-danmu"}}) {
-		t.Fatalf("弹幕线路 = %v —— 带 danmu 的地址要分到弹幕那一栏", got)
-	}
 }
 
 // ★★ 「安全密码」「到期时间」这类键**不是登录凭据**,必须显式忽略。
@@ -127,9 +124,6 @@ func TestParseShareText_没用户名也要留下线路(t *testing.T) {
 	}
 	if !reflect.DeepEqual(pairs(bs[0].Lines), [][2]string{{"主线路", "https://a.com:443"}}) {
 		t.Fatalf("线路 = %v", pairs(bs[0].Lines))
-	}
-	if !reflect.DeepEqual(pairs(bs[0].DanmakuLines), [][2]string{{"弹幕", "https://d.com/danmu"}}) {
-		t.Fatalf("弹幕 = %v", pairs(bs[0].DanmakuLines))
 	}
 }
 
@@ -235,9 +229,6 @@ func TestParseDeepLink_结构化参数(t *testing.T) {
 	want := [][2]string{{"a.com", "https://a.com:8096"}, {"b.com", "https://b.com"}}
 	if !reflect.DeepEqual(pairs(d.Block.Lines), want) {
 		t.Fatalf("线路 = %v,想要 %v", pairs(d.Block.Lines), want)
-	}
-	if !reflect.DeepEqual(pairs(d.Block.DanmakuLines), [][2]string{{"弹幕", "https://d.com/api"}}) {
-		t.Fatalf("弹幕 = %v", pairs(d.Block.DanmakuLines))
 	}
 }
 

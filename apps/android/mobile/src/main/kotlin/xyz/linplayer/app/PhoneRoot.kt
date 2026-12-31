@@ -484,7 +484,6 @@ internal fun officialRoute(route: String, p: (String) -> String?): Any? = when (
     // 设置二级页在手机上按功能分组,组名和锚点名一一对应(见 SettingsSubPage 的 anchor)
     "settings.appearance" -> Route.SettingsSub("appearance")
     "settings.playback" -> Route.SettingsSub("player")
-    "settings.danmaku" -> Route.SettingsSub("danmaku")
     "settings.storage" -> Route.SettingsSub("storage")
     "settings.about" -> Route.SettingsSub("about")
     else -> null

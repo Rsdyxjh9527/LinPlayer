@@ -80,8 +80,8 @@ import xyz.linplayer.app.ui.plugin.rememberSettingsSections
 import xyz.linplayer.app.ui.plugin.valueOf
 import xyz.linplayer.app.ui.pages.args
 
-private val Cats = listOf("通用", "播放", "跳过片头片尾", "字幕与音轨", "弹幕", "网络", "Mihomo", "刮削与 AI", "同步", "WebDAV 云同步", "存储", "关于")
-private const val CAT_MIHOMO = 6
+private val Cats = listOf("通用", "播放", "跳过片头片尾", "字幕与音轨", "网络", "Mihomo", "刮削与 AI", "同步", "WebDAV 云同步", "存储", "关于")
+private const val CAT_MIHOMO = 5
 
 /**
  * 设置(UI_TV.md §7.13)。**左栏分类 + 右栏设置项,一层到底,不做二级页**:遥控器每深一层就多进出两次按键。
@@ -167,24 +167,23 @@ fun SettingsPage() {
                                     1 -> item { PlaybackGroup(overlay) }
                                     2 -> item { SkipGroup() }
                                     3 -> item { SubAudioGroup(overlay) }
-                                    4 -> item { DanmakuGroup(overlay) }
-                                    5 -> item {
+                                    4 -> item {
                                         NetworkGroup(overlay, onOpenMihomo = {
                                             cat = CAT_MIHOMO
                                             runCatching { catReqs[CAT_MIHOMO].requestFocus() }
                                         })
                                     }
-                                    6 -> item { MihomoGroup(overlay) }
-                                    7 -> item { ScrapeAiGroup(overlay) }
-                                    8 -> item { SyncGroup(overlay) }
-                                    9 -> item { WebDavCloudSyncGroup(overlay) }
-                                    10 -> item { StorageGroup(overlay) }
+                                    5 -> item { MihomoGroup(overlay) }
+                                    6 -> item { ScrapeAiGroup(overlay) }
+                                    7 -> item { SyncGroup(overlay) }
+                                    8 -> item { WebDavCloudSyncGroup(overlay) }
+                                    9 -> item { StorageGroup(overlay) }
                                     else -> item { AboutGroup(overlay) }
                                 }
                                 /* 插件分节(SPEC 6.2 D286)。「网络 / Mihomo / 刮削与 AI / WebDAV 云同步」对应凭据页(D407)—— 故意不给锚点。 */
                                 val anchor = when (safeCat) {
                                     0 -> "settings"; 1 -> "settings.playback"; 3 -> "settings.subtitle"
-                                    4 -> "settings.danmaku"; 10 -> "settings.storage"; 11 -> "settings.about"
+                                    9 -> "settings.storage"; 10 -> "settings.about"
                                     else -> null
                                 }
                                 if (anchor != null) item { PluginSections(anchor, overlay) }

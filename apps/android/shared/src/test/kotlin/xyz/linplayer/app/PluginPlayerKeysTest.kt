@@ -38,7 +38,7 @@ class PluginPlayerKeysTest {
         assertEquals("subtitle", PluginPlayer.phoneKind("subtitles", false))
         assertEquals("source", PluginPlayer.phoneKind("lines", false))
         assertEquals("quality", PluginPlayer.phoneKind("enhance", false))
-        listOf("audio", "danmaku", "episodes", "more")
+        listOf("audio", "episodes", "more")
             .forEach { assertEquals(it, PluginPlayer.phoneKind(it, false)) }
     }
 
@@ -46,14 +46,15 @@ class PluginPlayerKeysTest {
         // Exo 内核下画面增强是空转的,开了等于给插件一颗没反应的按钮
         assertThrows(UnsupportedOperationException::class.java) { PluginPlayer.phoneKind("enhance", true) }
         assertThrows(UnsupportedOperationException::class.java) { PluginPlayer.phoneKind("speed", false) }
+        assertThrows(UnsupportedOperationException::class.java) { PluginPlayer.phoneKind("danmaku", false) }
         assertThrows(UnsupportedOperationException::class.java) { PluginPlayer.phoneKind("nope", false) }
-        listOf("speed", "enhance", "lines", "nope")
+        listOf("speed", "enhance", "lines", "danmaku", "nope")
             .forEach { assertThrows(UnsupportedOperationException::class.java) { PluginPlayer.tvKind(it) } }
     }
 
     @Test fun TV面板名对得上() {
         assertEquals("sub", PluginPlayer.tvKind("subtitles"))
-        listOf("audio", "danmaku", "episodes", "more")
+        listOf("audio", "episodes", "more")
             .forEach { assertEquals(it, PluginPlayer.tvKind(it)) }
     }
 

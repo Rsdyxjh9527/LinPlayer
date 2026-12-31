@@ -33,7 +33,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -534,39 +533,14 @@ fun VersionCard(
 fun ProgressBar(
     played: Float, buffered: Float, focused: Boolean, width: Dp,
     chapters: List<Float> = emptyList(), intro: ClosedFloatingPointRange<Float>? = null,
-    heat: List<Float> = emptyList(),
     preview: Float? = null, previewLabel: String = "",
     previewThumb: (@Composable BoxScope.() -> Unit)? = null,
 ) {
     val barH = if (focused) 7.dp else 4.dp
     val knob = if (focused) 20.dp else 13.dp
     val tall = preview != null && previewThumb != null
-    val hasHeat = heat.size >= 2
-    val baseH = if (hasHeat) 38.dp else 24.dp
+    val baseH = 24.dp
     Box(Modifier.width(width).height(if (tall) 110.dp else if (preview != null) 54.dp else baseH)) {
-        if (hasHeat) {
-            val acc = TvC.acc
-            androidx.compose.foundation.Canvas(
-                Modifier.align(Alignment.BottomStart).padding(bottom = 16.dp).fillMaxWidth().height(20.dp)
-            ) {
-                val maxV = heat.maxOrNull()?.coerceAtLeast(0.01f) ?: 1f
-                val step = size.width / (heat.size - 1).coerceAtLeast(1)
-                val path = androidx.compose.ui.graphics.Path().apply {
-                    moveTo(0f, size.height)
-                    heat.forEachIndexed { idx, v ->
-                        val x = idx * step
-                        val y = size.height * (1f - (v / maxV).coerceIn(0f, 1f) * 0.92f)
-                        lineTo(x, y)
-                    }
-                    lineTo(size.width, size.height)
-                    close()
-                }
-                drawPath(
-                    path = path,
-                    brush = Brush.verticalGradient(listOf(acc.copy(alpha = 0.42f), acc.copy(alpha = 0.04f))),
-                )
-            }
-        }
         Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(24.dp)) {
             // 片头区间画在轨道**上方**一条 2dp 细条:画在轨道里的话,播过去之后被琥珀色的已播段盖住就看不见了
             if (intro != null) Box(

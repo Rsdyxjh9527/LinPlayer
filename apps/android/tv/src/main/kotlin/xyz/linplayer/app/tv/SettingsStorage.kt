@@ -68,7 +68,6 @@ private val SecretLabels = mapOf(
     "proxy_credentials" to "代理账密",
     "ai_api_key" to "AI API Key",
     "calendar_unlock_order" to "爱发电订单号",
-    "uhd_danmaku_token" to "UHD 弹幕源 Token",
 )
 
 private fun defaultBackupDir(ctx: Context): File {
@@ -239,7 +238,7 @@ private fun BoxScope.BackupExportPanel(
             )
             PanelItem(
                 "包含软件设置",
-                sub = "偏好、自定义弹幕源、主题等（不含 device_id 与 active）",
+                sub = "偏好、主题等（不含 device_id 与 active）",
                 switch = withSettings,
                 onClick = { withSettings = !withSettings },
             )
@@ -536,7 +535,6 @@ private fun BoxScope.BackupPreviewConfirmCard(
 
     val hasAccounts = preview.bool("has_accounts") || (preview.long("accounts") ?: 0L) > 0L
     val hasPrefs = preview.bool("has_prefs")
-    val hasDanmaku = preview.bool("has_danmaku")
     val hasProxy = preview.bool("has_proxy")
     val hasSync = preview.bool("has_sync_accounts")
     val hasCompanion = preview.bool("has_companion")
@@ -544,7 +542,6 @@ private fun BoxScope.BackupPreviewConfirmCard(
 
     var selAccounts by remember(preview) { mutableStateOf(hasAccounts) }
     var selPrefs by remember(preview) { mutableStateOf(hasPrefs) }
-    var selDanmaku by remember(preview) { mutableStateOf(hasDanmaku) }
     var selProxy by remember(preview) { mutableStateOf(hasProxy) }
     var selSync by remember(preview) { mutableStateOf(hasSync) }
     var selCompanion by remember(preview) { mutableStateOf(hasCompanion) }
@@ -579,7 +576,6 @@ private fun BoxScope.BackupPreviewConfirmCard(
             TvText("请选择要恢复的内容（细粒度勾选）", t.meta, TvC.fg3, Modifier.padding(top = TvSp.x4))
             if (hasAccounts) PanelItem("服务器账号（$accCount 个）", switch = selAccounts, onClick = { selAccounts = !selAccounts })
             if (hasPrefs) PanelItem("全局偏好设置", switch = selPrefs, onClick = { selPrefs = !selPrefs })
-            if (hasDanmaku) PanelItem("弹幕源", switch = selDanmaku, onClick = { selDanmaku = !selDanmaku })
             if (hasProxy) PanelItem("网络代理配置", switch = selProxy, onClick = { selProxy = !selProxy })
             if (hasSync) PanelItem("第三方同步账号（Trakt / Bangumi）", switch = selSync, onClick = { selSync = !selSync })
             if (hasCompanion) PanelItem("手机扫码遥控开关", switch = selCompanion, onClick = { selCompanion = !selCompanion })
@@ -593,7 +589,7 @@ private fun BoxScope.BackupPreviewConfirmCard(
                     primary = true,
                     enabled = !busy,
                     onClick = {
-                        val anySettings = selPrefs || selDanmaku || selProxy || selSync || selCompanion || selTheme
+                        val anySettings = selPrefs || selProxy || selSync || selCompanion || selTheme
                         if (!selAccounts && !anySettings) {
                             app.toast("请至少勾选一项要导入的内容", ToastKind.Error)
                             return@TvButton
@@ -603,7 +599,6 @@ private fun BoxScope.BackupPreviewConfirmCard(
                             val sections = args(
                                 "accounts" to selAccounts,
                                 "prefs" to selPrefs,
-                                "danmaku_sources" to selDanmaku,
                                 "proxy" to selProxy,
                                 "sync_accounts" to selSync,
                                 "companion" to selCompanion,

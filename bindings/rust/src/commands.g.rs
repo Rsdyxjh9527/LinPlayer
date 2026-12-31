@@ -101,12 +101,6 @@ pub const ALL_COMMANDS: &[&str] = &[
     "player.setMpvConf",
     "player.setMute",
     "player.setPause",
-    "player.danmakuSet",
-    "player.setDanmakuEnabled",
-    "player.setDanmakuStyle",
-    "player.getDanmakuStyle",
-    "player.danmakuLayout",
-    "player.danmakuHeatmap",
     "player.setPlaybackPrefs",
     "player.setScreenshotDir",
     "player.setSecondarySub",
@@ -175,23 +169,6 @@ pub const ALL_COMMANDS: &[&str] = &[
     "source.favorites",
     "source.history",
     "source.linkSwitch",
-    "danmaku.autoLoad",
-    "danmaku.cacheClear",
-    "danmaku.cacheSize",
-    "danmaku.episodes",
-    "danmaku.filter",
-    "danmaku.getDanmakuConfig",
-    "danmaku.getOfficialDanmaku",
-    "danmaku.importBlocklist",
-    "danmaku.load",
-    "danmaku.loadLocal",
-    "danmaku.match",
-    "danmaku.lastMatch",
-    "danmaku.minAutoScore",
-    "danmaku.search",
-    "danmaku.setDanmakuConfig",
-    "danmaku.getBlockwords",
-    "danmaku.setBlockwords",
     "download.andApplyUpdate",
     "download.clearCompleted",
     "download.enqueue",
@@ -658,7 +635,7 @@ pub trait LinPlayerCommands {
         self.call("account.updateAccount", args)
     }
 
-    // ---- 播放器 · player.* (66 条) ----
+    // ---- 播放器 · player.* (60 条) ----
     fn player_add_subtitle(&self, args: Value) -> Result<Value, Self::Error> {
         self.call("player.addSubtitle", args)
     }
@@ -724,24 +701,6 @@ pub trait LinPlayerCommands {
     }
     fn player_set_pause(&self, args: Value) -> Result<Value, Self::Error> {
         self.call("player.setPause", args)
-    }
-    fn player_danmaku_set(&self, args: Value) -> Result<Value, Self::Error> {
-        self.call("player.danmakuSet", args)
-    }
-    fn player_set_danmaku_enabled(&self, args: Value) -> Result<Value, Self::Error> {
-        self.call("player.setDanmakuEnabled", args)
-    }
-    fn player_set_danmaku_style(&self, args: Value) -> Result<Value, Self::Error> {
-        self.call("player.setDanmakuStyle", args)
-    }
-    fn player_get_danmaku_style(&self, args: Value) -> Result<Value, Self::Error> {
-        self.call("player.getDanmakuStyle", args)
-    }
-    fn player_danmaku_layout(&self, args: Value) -> Result<Value, Self::Error> {
-        self.call("player.danmakuLayout", args)
-    }
-    fn player_danmaku_heatmap(&self, args: Value) -> Result<Value, Self::Error> {
-        self.call("player.danmakuHeatmap", args)
     }
     fn player_set_playback_prefs(&self, args: Value) -> Result<Value, Self::Error> {
         self.call("player.setPlaybackPrefs", args)
@@ -948,59 +907,6 @@ pub trait LinPlayerCommands {
     }
     fn source_link_switch(&self, args: Value) -> Result<Value, Self::Error> {
         self.call("source.linkSwitch", args)
-    }
-
-    // ---- 弹幕 · danmaku.* (17 条) ----
-    fn danmaku_auto_load(&self, args: Value) -> Result<Value, Self::Error> {
-        self.call("danmaku.autoLoad", args)
-    }
-    fn danmaku_cache_clear(&self, args: Value) -> Result<Value, Self::Error> {
-        self.call("danmaku.cacheClear", args)
-    }
-    fn danmaku_cache_size(&self, args: Value) -> Result<Value, Self::Error> {
-        self.call("danmaku.cacheSize", args)
-    }
-    fn danmaku_episodes(&self, args: Value) -> Result<Value, Self::Error> {
-        self.call("danmaku.episodes", args)
-    }
-    fn danmaku_filter(&self, args: Value) -> Result<Value, Self::Error> {
-        self.call("danmaku.filter", args)
-    }
-    fn danmaku_get_danmaku_config(&self, args: Value) -> Result<Value, Self::Error> {
-        self.call("danmaku.getDanmakuConfig", args)
-    }
-    fn danmaku_get_official_danmaku(&self, args: Value) -> Result<Value, Self::Error> {
-        self.call("danmaku.getOfficialDanmaku", args)
-    }
-    fn danmaku_import_blocklist(&self, args: Value) -> Result<Value, Self::Error> {
-        self.call("danmaku.importBlocklist", args)
-    }
-    fn danmaku_load(&self, args: Value) -> Result<Value, Self::Error> {
-        self.call("danmaku.load", args)
-    }
-    fn danmaku_load_local(&self, args: Value) -> Result<Value, Self::Error> {
-        self.call("danmaku.loadLocal", args)
-    }
-    fn danmaku_match(&self, args: Value) -> Result<Value, Self::Error> {
-        self.call("danmaku.match", args)
-    }
-    fn danmaku_last_match(&self, args: Value) -> Result<Value, Self::Error> {
-        self.call("danmaku.lastMatch", args)
-    }
-    fn danmaku_min_auto_score(&self, args: Value) -> Result<Value, Self::Error> {
-        self.call("danmaku.minAutoScore", args)
-    }
-    fn danmaku_search(&self, args: Value) -> Result<Value, Self::Error> {
-        self.call("danmaku.search", args)
-    }
-    fn danmaku_set_danmaku_config(&self, args: Value) -> Result<Value, Self::Error> {
-        self.call("danmaku.setDanmakuConfig", args)
-    }
-    fn danmaku_get_blockwords(&self, args: Value) -> Result<Value, Self::Error> {
-        self.call("danmaku.getBlockwords", args)
-    }
-    fn danmaku_set_blockwords(&self, args: Value) -> Result<Value, Self::Error> {
-        self.call("danmaku.setBlockwords", args)
     }
 
     // ---- 下载 · download.* (9 条) ----

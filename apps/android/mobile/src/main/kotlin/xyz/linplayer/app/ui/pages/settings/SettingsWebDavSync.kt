@@ -98,7 +98,6 @@ private val WEBDAV_SCOPES = listOf(
     WebDavScopeItem("accounts", "服务器账号与线路（强制端到端加密）", false),
     WebDavScopeItem("prefs", "偏好设置与搜索历史", true),
     WebDavScopeItem("credentials", "代理账密与第三方同步令牌（强制加密）", false),
-    WebDavScopeItem("danmaku_sources", "自定义弹幕源", true),
     WebDavScopeItem("history", "观看历史与进度", true),
     WebDavScopeItem("sources", "数据源收藏与换源链路", true),
     WebDavScopeItem("hidden_resume", "隐藏续播屏蔽表", true),

@@ -131,12 +131,6 @@ public static class LinPlayerCommandNames
         "player.setMpvConf",
         "player.setMute",
         "player.setPause",
-        "player.danmakuSet",
-        "player.setDanmakuEnabled",
-        "player.setDanmakuStyle",
-        "player.getDanmakuStyle",
-        "player.danmakuLayout",
-        "player.danmakuHeatmap",
         "player.setPlaybackPrefs",
         "player.setScreenshotDir",
         "player.setSecondarySub",
@@ -205,23 +199,6 @@ public static class LinPlayerCommandNames
         "source.favorites",
         "source.history",
         "source.linkSwitch",
-        "danmaku.autoLoad",
-        "danmaku.cacheClear",
-        "danmaku.cacheSize",
-        "danmaku.episodes",
-        "danmaku.filter",
-        "danmaku.getDanmakuConfig",
-        "danmaku.getOfficialDanmaku",
-        "danmaku.importBlocklist",
-        "danmaku.load",
-        "danmaku.loadLocal",
-        "danmaku.match",
-        "danmaku.lastMatch",
-        "danmaku.minAutoScore",
-        "danmaku.search",
-        "danmaku.setDanmakuConfig",
-        "danmaku.getBlockwords",
-        "danmaku.setBlockwords",
         "download.andApplyUpdate",
         "download.clearCompleted",
         "download.enqueue",
@@ -611,7 +588,7 @@ public static class LinPlayerCommandsExtensions
     public static Task<JsonElement> AccountUpdateAccount(this ILinPlayerCommands c, object? args = null, CancellationToken ct = default)
         => c.CallAsync("account.updateAccount", args, ct);
 
-    // ---- 播放器 · player.* (66 条) ----
+    // ---- 播放器 · player.* (60 条) ----
     public static Task<JsonElement> PlayerAddSubtitle(this ILinPlayerCommands c, object? args = null, CancellationToken ct = default)
         => c.CallAsync("player.addSubtitle", args, ct);
     public static Task<JsonElement> PlayerChapterInfo(this ILinPlayerCommands c, object? args = null, CancellationToken ct = default)
@@ -656,18 +633,6 @@ public static class LinPlayerCommandsExtensions
         => c.CallAsync("player.setMute", args, ct);
     public static Task<JsonElement> PlayerSetPause(this ILinPlayerCommands c, object? args = null, CancellationToken ct = default)
         => c.CallAsync("player.setPause", args, ct);
-    public static Task<JsonElement> PlayerDanmakuSet(this ILinPlayerCommands c, object? args = null, CancellationToken ct = default)
-        => c.CallAsync("player.danmakuSet", args, ct);
-    public static Task<JsonElement> PlayerSetDanmakuEnabled(this ILinPlayerCommands c, object? args = null, CancellationToken ct = default)
-        => c.CallAsync("player.setDanmakuEnabled", args, ct);
-    public static Task<JsonElement> PlayerSetDanmakuStyle(this ILinPlayerCommands c, object? args = null, CancellationToken ct = default)
-        => c.CallAsync("player.setDanmakuStyle", args, ct);
-    public static Task<JsonElement> PlayerGetDanmakuStyle(this ILinPlayerCommands c, object? args = null, CancellationToken ct = default)
-        => c.CallAsync("player.getDanmakuStyle", args, ct);
-    public static Task<JsonElement> PlayerDanmakuLayout(this ILinPlayerCommands c, object? args = null, CancellationToken ct = default)
-        => c.CallAsync("player.danmakuLayout", args, ct);
-    public static Task<JsonElement> PlayerDanmakuHeatmap(this ILinPlayerCommands c, object? args = null, CancellationToken ct = default)
-        => c.CallAsync("player.danmakuHeatmap", args, ct);
     public static Task<JsonElement> PlayerSetPlaybackPrefs(this ILinPlayerCommands c, object? args = null, CancellationToken ct = default)
         => c.CallAsync("player.setPlaybackPrefs", args, ct);
     public static Task<JsonElement> PlayerSetScreenshotDir(this ILinPlayerCommands c, object? args = null, CancellationToken ct = default)
@@ -806,42 +771,6 @@ public static class LinPlayerCommandsExtensions
         => c.CallAsync("source.history", args, ct);
     public static Task<JsonElement> SourceLinkSwitch(this ILinPlayerCommands c, object? args = null, CancellationToken ct = default)
         => c.CallAsync("source.linkSwitch", args, ct);
-
-    // ---- 弹幕 · danmaku.* (17 条) ----
-    public static Task<JsonElement> DanmakuAutoLoad(this ILinPlayerCommands c, object? args = null, CancellationToken ct = default)
-        => c.CallAsync("danmaku.autoLoad", args, ct);
-    public static Task<JsonElement> DanmakuCacheClear(this ILinPlayerCommands c, object? args = null, CancellationToken ct = default)
-        => c.CallAsync("danmaku.cacheClear", args, ct);
-    public static Task<JsonElement> DanmakuCacheSize(this ILinPlayerCommands c, object? args = null, CancellationToken ct = default)
-        => c.CallAsync("danmaku.cacheSize", args, ct);
-    public static Task<JsonElement> DanmakuEpisodes(this ILinPlayerCommands c, object? args = null, CancellationToken ct = default)
-        => c.CallAsync("danmaku.episodes", args, ct);
-    public static Task<JsonElement> DanmakuFilter(this ILinPlayerCommands c, object? args = null, CancellationToken ct = default)
-        => c.CallAsync("danmaku.filter", args, ct);
-    public static Task<JsonElement> DanmakuGetDanmakuConfig(this ILinPlayerCommands c, object? args = null, CancellationToken ct = default)
-        => c.CallAsync("danmaku.getDanmakuConfig", args, ct);
-    public static Task<JsonElement> DanmakuGetOfficialDanmaku(this ILinPlayerCommands c, object? args = null, CancellationToken ct = default)
-        => c.CallAsync("danmaku.getOfficialDanmaku", args, ct);
-    public static Task<JsonElement> DanmakuImportBlocklist(this ILinPlayerCommands c, object? args = null, CancellationToken ct = default)
-        => c.CallAsync("danmaku.importBlocklist", args, ct);
-    public static Task<JsonElement> DanmakuLoad(this ILinPlayerCommands c, object? args = null, CancellationToken ct = default)
-        => c.CallAsync("danmaku.load", args, ct);
-    public static Task<JsonElement> DanmakuLoadLocal(this ILinPlayerCommands c, object? args = null, CancellationToken ct = default)
-        => c.CallAsync("danmaku.loadLocal", args, ct);
-    public static Task<JsonElement> DanmakuMatch(this ILinPlayerCommands c, object? args = null, CancellationToken ct = default)
-        => c.CallAsync("danmaku.match", args, ct);
-    public static Task<JsonElement> DanmakuLastMatch(this ILinPlayerCommands c, object? args = null, CancellationToken ct = default)
-        => c.CallAsync("danmaku.lastMatch", args, ct);
-    public static Task<JsonElement> DanmakuMinAutoScore(this ILinPlayerCommands c, object? args = null, CancellationToken ct = default)
-        => c.CallAsync("danmaku.minAutoScore", args, ct);
-    public static Task<JsonElement> DanmakuSearch(this ILinPlayerCommands c, object? args = null, CancellationToken ct = default)
-        => c.CallAsync("danmaku.search", args, ct);
-    public static Task<JsonElement> DanmakuSetDanmakuConfig(this ILinPlayerCommands c, object? args = null, CancellationToken ct = default)
-        => c.CallAsync("danmaku.setDanmakuConfig", args, ct);
-    public static Task<JsonElement> DanmakuGetBlockwords(this ILinPlayerCommands c, object? args = null, CancellationToken ct = default)
-        => c.CallAsync("danmaku.getBlockwords", args, ct);
-    public static Task<JsonElement> DanmakuSetBlockwords(this ILinPlayerCommands c, object? args = null, CancellationToken ct = default)
-        => c.CallAsync("danmaku.setBlockwords", args, ct);
 
     // ---- 下载 · download.* (9 条) ----
     public static Task<JsonElement> DownloadAndApplyUpdate(this ILinPlayerCommands c, object? args = null, CancellationToken ct = default)

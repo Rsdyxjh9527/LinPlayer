@@ -620,7 +620,7 @@ fun iconByName(name: String?): androidx.compose.ui.graphics.vector.ImageVector? 
     "more" -> LpIcons.more; "close" -> LpIcons.close; "list" -> LpIcons.list
     "grid" -> LpIcons.grid; "filter" -> LpIcons.filter; "sort" -> LpIcons.sort
     "sub" -> LpIcons.sub; "audio" -> LpIcons.audio; "line" -> LpIcons.line
-    "danmaku" -> LpIcons.danmaku; "lock" -> LpIcons.lock; "server" -> LpIcons.server
+    "lock" -> LpIcons.lock; "server" -> LpIcons.server
     "cloud" -> LpIcons.cloud; "plugin" -> LpIcons.plugin; "calendar" -> LpIcons.calendar
     "trophy" -> LpIcons.trophy; "folder" -> LpIcons.folder; "file" -> LpIcons.file
     "trash" -> LpIcons.trash; "plus" -> LpIcons.plus; "minus" -> LpIcons.minus

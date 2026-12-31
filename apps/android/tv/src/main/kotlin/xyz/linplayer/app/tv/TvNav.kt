@@ -204,7 +204,7 @@ fun tvOfficialRoute(route: String, p: (String) -> String?): TvRoute? = when (rou
     "plugins" -> TvRoute.Plugins
     "settings.extensions" -> TvRoute.Extensions
     // TV 的设置是一页多节,没有二级页;凭据页就是添加服务器那一版(D407 能跳不能接管)
-    "settings", "settings.playback", "settings.danmaku", "settings.subtitle",
+    "settings", "settings.playback", "settings.subtitle",
     "settings.appearance", "settings.shortcuts", "settings.storage", "settings.about" -> TvRoute.Settings
     "server.add", "login", "settings.account" -> TvRoute.AddServer
     else -> null

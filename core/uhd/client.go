@@ -16,7 +16,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"linplayer/core/httpx"
@@ -1042,39 +1041,4 @@ func (c *Client) TeamSetMemberPassword(ctx context.Context, apiBase, apiKey, mem
 func (c *Client) TeamSetMemberTraffic(ctx context.Context, apiBase, apiKey, memberID string, bytes int64) error {
 	u := strings.TrimRight(apiBase, "/") + "/api/v2/team/members/" + url.PathEscape(memberID) + "/traffic-usage"
 	return c.doJSON(ctx, http.MethodPut, u, apiKey, map[string]int64{"traffic_used_bytes": bytes}, nil)
-}
-
-// ---------------------------------------------------------------- 11. 弹幕代理限流器（10 次桶容 / 每 6 秒补 1）
-
-type DanmuRateLimiter struct {
-	mu       sync.Mutex
-	tokens   float64
-	capacity float64
-	refillPS float64
-	last     time.Time
-}
-
-var defaultDanmuLimiter = &DanmuRateLimiter{
-	tokens:   10,
-	capacity: 10,
-	refillPS: 1.0 / 6.0,
-	last:     time.Now(),
-}
-
-// AllowDanmu 检查 UHD 弹幕令牌桶（10 次容量，每 6 秒恢复 1 次）。
-func AllowDanmu() bool {
-	l := defaultDanmuLimiter
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	now := time.Now()
-	l.tokens += now.Sub(l.last).Seconds() * l.refillPS
-	if l.tokens > l.capacity {
-		l.tokens = l.capacity
-	}
-	l.last = now
-	if l.tokens < 1.0 {
-		return false
-	}
-	l.tokens -= 1.0
-	return true
 }

@@ -18,7 +18,6 @@ import (
 	"linplayer/core/bus"
 	"linplayer/core/config"
 	"linplayer/core/httpx"
-	"linplayer/core/localmedia"
 	"linplayer/core/player"
 	"linplayer/core/source"
 	"linplayer/core/source/local"
@@ -342,9 +341,6 @@ func cmdPlay(ctx context.Context, seq int64, a map[string]any) (any, error) {
 		return nil, err
 	}
 	if res != nil && srv != nil {
-		if meta := localmedia.LookupDanmakuMetaByEntry(srv.ID, entryID); meta != nil {
-			res["danmaku_input"] = meta
-		}
 	}
 	return res, nil
 }

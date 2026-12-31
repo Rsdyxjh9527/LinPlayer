@@ -264,7 +264,7 @@ private fun HudMeterBar(value: Float) {
     }
 }
 
-/** OSD 底排文字按钮（≥44dp 命中区，无底块补丁，支持弹幕启用状态点）。 */
+/** OSD 底排文字按钮（≥44dp 命中区，无底块补丁）。 */
 
 @Composable
 internal fun BoxScope.PlayerStatusOverlays(
@@ -374,8 +374,6 @@ internal fun BoxScope.PlayerHudAndPanels(
     hasNextEpisode: Boolean,
     exo: androidx.media3.exoplayer.ExoPlayer?,
     videoFit: VideoFit,
-    danmakuEnabled: Boolean,
-    heat: List<Float>,
     introRange: SkipRange?,
     outroRange: SkipRange?,
     chapterMarkers: List<Double>,
@@ -401,7 +399,6 @@ internal fun BoxScope.PlayerHudAndPanels(
     onShot: () -> Unit,
     onOpenPanel: (String) -> Unit,
     onClosePanel: () -> Unit,
-    onSearchDanmaku: () -> Unit,
     onFitChange: (VideoFit) -> Unit,
     onSwitchItem: (targetId: String, newTitle: String?, mediaSourceId: String?, serverId: String?, resumeSecs: Double?) -> Unit,
 ) {
@@ -427,8 +424,6 @@ internal fun BoxScope.PlayerHudAndPanels(
                 hasPrevEpisode = hasPrevEpisode,
                 hasNextEpisode = hasNextEpisode,
                 supportsEnhance = exo == null,
-                danmakuEnabled = danmakuEnabled,
-                heat = heat,
                 introRange = introRange,
                 outroRange = outroRange,
                 chapterMarkers = chapterMarkers,
@@ -502,7 +497,6 @@ internal fun BoxScope.PlayerHudAndPanels(
             },
             pluginPanels = pluginPanels,
             onOpen = onOpenPanel,
-            onSearch = onSearchDanmaku,
             onFit = onFitChange,
             onSwitchItem = onSwitchItem,
             onOnlineSubAttached = onOnlineSubAttached,

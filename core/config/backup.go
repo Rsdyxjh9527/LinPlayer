@@ -46,7 +46,6 @@ type backupSettings struct {
 	Theme            *string         `json:"theme,omitempty"`
 	CompanionEnabled *bool           `json:"companion_enabled,omitempty"`
 	Prefs            json.RawMessage `json:"prefs,omitempty"`
-	DanmakuSources   json.RawMessage `json:"danmaku_sources,omitempty"`
 	Proxy            json.RawMessage `json:"proxy,omitempty"`
 	SyncTrakt        json.RawMessage `json:"sync_trakt,omitempty"`
 	SyncBangumi      json.RawMessage `json:"sync_bangumi,omitempty"`
@@ -55,13 +54,12 @@ type backupSettings struct {
 
 // BackupSections 细粒度导入勾选项。未传字段默认跟随 legacy 的 accounts/settings 布尔。
 type BackupSections struct {
-	Accounts       *bool `json:"accounts,omitempty"`
-	Prefs          *bool `json:"prefs,omitempty"`
-	DanmakuSources *bool `json:"danmaku_sources,omitempty"`
-	Proxy          *bool `json:"proxy,omitempty"`
-	SyncAccounts   *bool `json:"sync_accounts,omitempty"`
-	Companion      *bool `json:"companion,omitempty"`
-	Theme          *bool `json:"theme,omitempty"`
+	Accounts     *bool `json:"accounts,omitempty"`
+	Prefs        *bool `json:"prefs,omitempty"`
+	Proxy        *bool `json:"proxy,omitempty"`
+	SyncAccounts *bool `json:"sync_accounts,omitempty"`
+	Companion    *bool `json:"companion,omitempty"`
+	Theme        *bool `json:"theme,omitempty"`
 }
 
 func (s BackupSections) resolve(withAccounts, withSettings bool) resolvedSections {
@@ -72,24 +70,22 @@ func (s BackupSections) resolve(withAccounts, withSettings bool) resolvedSection
 		return def
 	}
 	return resolvedSections{
-		accounts:       pick(s.Accounts, withAccounts),
-		prefs:          pick(s.Prefs, withSettings),
-		danmakuSources: pick(s.DanmakuSources, withSettings),
-		proxy:          pick(s.Proxy, withSettings),
-		syncAccounts:   pick(s.SyncAccounts, withSettings),
-		companion:      pick(s.Companion, withSettings),
-		theme:          pick(s.Theme, withSettings),
+		accounts:     pick(s.Accounts, withAccounts),
+		prefs:        pick(s.Prefs, withSettings),
+		proxy:        pick(s.Proxy, withSettings),
+		syncAccounts: pick(s.SyncAccounts, withSettings),
+		companion:    pick(s.Companion, withSettings),
+		theme:        pick(s.Theme, withSettings),
 	}
 }
 
 type resolvedSections struct {
-	accounts       bool
-	prefs          bool
-	danmakuSources bool
-	proxy          bool
-	syncAccounts   bool
-	companion      bool
-	theme          bool
+	accounts     bool
+	prefs        bool
+	proxy        bool
+	syncAccounts bool
+	companion    bool
+	theme        bool
 }
 
 var (
@@ -133,14 +129,13 @@ func hasURLCredential(rawURL string) bool {
 	return false
 }
 
-// SanitizeSettingsForShare 在「仅导出设置」时彻底剥离 6 类敏感凭据，
+// SanitizeSettingsForShare 在「仅导出设置」时彻底剥离 5 类敏感凭据，
 // 返回脱敏后的设置与实际被剥离的凭据类别列表：
 //  1. trakt_token
 //  2. bangumi_token
 //  3. proxy_credentials
 //  4. ai_api_key
 //  5. calendar_unlock_order
-//  6. uhd_danmaku_token
 func SanitizeSettingsForShare(st backupSettings) (backupSettings, []string) {
 	out := st
 	var stripped []string
@@ -228,37 +223,6 @@ func SanitizeSettingsForShare(st backupSettings) (backupSettings, []string) {
 		}
 	}
 
-	// ⑥ UHD 弹幕源 URL Token 或带凭据的内置/自定义源
-	if isNonEmptyJSON(out.DanmakuSources) {
-		var arr []json.RawMessage
-		if json.Unmarshal(out.DanmakuSources, &arr) == nil && arr != nil {
-			kept := make([]json.RawMessage, 0, len(arr))
-			removed := false
-			for _, item := range arr {
-				var m map[string]any
-				if json.Unmarshal(item, &m) != nil || m == nil {
-					kept = append(kept, item)
-					continue
-				}
-				id, _ := m["id"].(string)
-				apiURL, _ := m["api_url"].(string)
-				tok, _ := m["token"].(string)
-				appSecret, _ := m["app_secret"].(string)
-				if id == "uhd-builtin" || hasURLCredential(apiURL) || strings.TrimSpace(tok) != "" || strings.TrimSpace(appSecret) != "" {
-					removed = true
-					continue
-				}
-				kept = append(kept, item)
-			}
-			if removed {
-				if nb, err := json.Marshal(kept); err == nil {
-					out.DanmakuSources = nb
-				}
-				stripped = append(stripped, "uhd_danmaku_token")
-			}
-		}
-	}
-
 	return out, stripped
 }
 
@@ -299,7 +263,6 @@ func EncodeBackupWithReport(c *AppConfig, exportTimeUnix int64, withAccounts, wi
 			Theme:            &theme,
 			CompanionEnabled: &companion,
 			Prefs:            snap.Prefs,
-			DanmakuSources:   snap.DanmakuSources,
 			Proxy:            snap.Proxy,
 			SyncTrakt:        snap.SyncTrakt,
 			SyncBangumi:      snap.SyncBangumi,
@@ -337,7 +300,6 @@ type BackupPreview struct {
 	SkippedAccounts int      `json:"skipped_accounts,omitempty"`
 	HasSettings     bool     `json:"has_settings"`
 	HasPrefs        bool     `json:"has_prefs"`
-	HasDanmaku      bool     `json:"has_danmaku"`
 	HasProxy        bool     `json:"has_proxy"`
 	HasSyncAccounts bool     `json:"has_sync_accounts"`
 	HasCompanion    bool     `json:"has_companion"`
@@ -413,7 +375,6 @@ func PreviewBackup(container map[string]any) BackupPreview {
 			var st backupSettings
 			if json.Unmarshal(b, &st) == nil {
 				p.HasPrefs = isNonEmptyJSON(st.Prefs)
-				p.HasDanmaku = isNonEmptyJSON(st.DanmakuSources)
 				p.HasProxy = isNonEmptyJSON(st.Proxy)
 				p.HasSyncAccounts = isNonEmptyJSON(st.SyncTrakt) || isNonEmptyJSON(st.SyncBangumi) || isNonEmptyJSON(st.SyncDucklog)
 				p.HasCompanion = st.CompanionEnabled != nil
@@ -468,7 +429,7 @@ func ApplyBackupWithSections(c *AppConfig, container map[string]any, withAccount
 	if !ok || raw == nil {
 		return res
 	}
-	if !sec.prefs && !sec.danmakuSources && !sec.proxy && !sec.syncAccounts && !sec.companion && !sec.theme {
+	if !sec.prefs && !sec.proxy && !sec.syncAccounts && !sec.companion && !sec.theme {
 		return res
 	}
 	b, err := json.Marshal(raw)
@@ -494,9 +455,6 @@ func ApplyBackupWithSections(c *AppConfig, container map[string]any, withAccount
 			*dst = cloneRaw(src)
 			restoredAny = true
 		}
-	}
-	if sec.danmakuSources {
-		assignIfValid(&c.DanmakuSources, st.DanmakuSources)
 	}
 	if sec.proxy {
 		assignIfValid(&c.Proxy, st.Proxy)

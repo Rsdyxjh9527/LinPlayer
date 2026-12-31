@@ -2,62 +2,16 @@ package uhd
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 	"time"
 
 	"linplayer/core/config"
-	"linplayer/core/danmaku"
 	"linplayer/core/emby"
 	"linplayer/core/paths"
 )
-
-func TestSyncDanmuSource_NoTokenPersistedAndCleansLegacy(t *testing.T) {
-	paths.SetRoot(t.TempDir())
-	c, err := config.Load()
-	if err != nil {
-		t.Fatal(err)
-	}
-	// 模拟旧版本遗留在 config.json 中的 uhd-builtin 持久化条目
-	legacy := []danmaku.SourceConfig{
-		{ID: "uhd-builtin", Name: "UHDNow 官方弹幕", APIURL: "https://uhd.example/api/v1/danmu/OLD_SECRET", AuthType: danmaku.AuthNone},
-		{ID: "custom-1", Name: "自建源", APIURL: "https://dm.example", AuthType: danmaku.AuthNone},
-	}
-	raw, _ := json.Marshal(legacy)
-	c.DanmakuSources = raw
-	if err := c.Save(); err != nil {
-		t.Fatal(err)
-	}
-
-	acc := &config.Account{
-		Server: "https://uhd.example",
-		Token:  "NEW_SECRET_TOKEN",
-	}
-	acc.SetRestValue("source_kind", "uhd")
-
-	urlGot := SyncDanmuSource(acc)
-	if !strings.Contains(urlGot, "/api/v1/danmu/NEW_SECRET_TOKEN") {
-		t.Fatalf("SyncDanmuSource 应返回运行时 URL，实得: %q", urlGot)
-	}
-
-	// 从磁盘重新加载，确认 uhd-builtin 已被清理且未把新 Token 落盘
-	reloaded, err := config.Load()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains(string(reloaded.DanmakuSources), "uhd-builtin") ||
-		strings.Contains(string(reloaded.DanmakuSources), "NEW_SECRET_TOKEN") ||
-		strings.Contains(string(reloaded.DanmakuSources), "OLD_SECRET") {
-		t.Fatalf("config.json 不应持久化 uhd-builtin 或 Token，实得: %s", string(reloaded.DanmakuSources))
-	}
-	if !strings.Contains(string(reloaded.DanmakuSources), "custom-1") {
-		t.Fatalf("应保留用户自定义弹幕源 custom-1，实得: %s", string(reloaded.DanmakuSources))
-	}
-}
 
 func TestClockOffset_UnhideCalibrated(t *testing.T) {
 	paths.SetRoot(t.TempDir())

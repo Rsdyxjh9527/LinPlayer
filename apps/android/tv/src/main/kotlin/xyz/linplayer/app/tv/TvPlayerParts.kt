@@ -60,7 +60,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -91,14 +90,11 @@ import xyz.linplayer.app.tv.kit.TvW
 import xyz.linplayer.app.tv.kit.tvType
 import xyz.linplayer.app.ui.pages.args
 import xyz.linplayer.app.ui.pages.fmtTime
-import xyz.linplayer.app.ui.player.DanmakuStyle
 import xyz.linplayer.app.ui.player.SubStyle
 import xyz.linplayer.app.ui.player.VideoFit
 import xyz.linplayer.app.ui.player.exoCurrent
 import xyz.linplayer.app.ui.player.exoPick
 import xyz.linplayer.app.ui.player.exoTracks
-import xyz.linplayer.app.ui.player.loadDanmakuFor
-import xyz.linplayer.app.ui.player.toggleDanmaku
 import xyz.linplayer.app.ui.theme.LpIcons
 
 /** 面板里要动播放器的四个口子。换内核时这四个动作的实现整个换掉,面板不用知道。 */
@@ -237,8 +233,6 @@ internal fun BoxScope.Osd(
             Row(horizontalArrangement = Arrangement.spacedBy(TvSp.x8)) {
                 TvButton("字幕", LpIcons.sub, modifier = Modifier.memo("osd.sub"), onClick = { onPanel("sub") })
                 TvButton("音轨", LpIcons.audio, modifier = Modifier.memo("osd.audio"), onClick = { onPanel("audio") })
-                if (!target.localEntry && !target.download)
-                    TvButton("弹幕", LpIcons.danmaku, modifier = Modifier.memo("osd.dm"), onClick = { onPanel("danmaku") })
                 if (ui.hasEpisodes) TvButton("选集", LpIcons.list, modifier = Modifier.memo("osd.eps"), onClick = { onPanel("episodes") })
                 TvButton("更多", LpIcons.more, modifier = Modifier.memo("osd.more"), onClick = { onPanel("more") })
                 // 插件标签排在官方那几个后面:这一栏的先后顺序是官方优先,插件是增量
@@ -417,7 +411,6 @@ internal fun openPanel(
         when (which) {
             "sub" -> TrackPanel("sub", app, scope, overlay, ui, target, exo)
             "audio" -> TrackPanel("audio", app, scope, overlay, ui, target, exo)
-            "danmaku" -> DanmakuPanel(app, scope, overlay, target)
             "episodes" -> EpisodesPanel(app, overlay, ui, target, ctl)
             "speed" -> SpeedPanel(overlay, ui, ctl, back = null)
             "ratio" -> RatioPanel(app, scope, overlay, ui, exo, back = null)
@@ -564,163 +557,6 @@ private fun BoxScope.TrackPanel(
                 val v = Math.round((dv + d * 0.1) * 10) / 10.0
                 delaySecs = v
                 scope.launch { runCatching { app.call(if (isSub) "player.setSubDelay" else "player.setAudioDelay", args("secs" to v)) } }
-            })
-        }
-    }
-}
-
-@Composable
-private fun BoxScope.DanmakuPanel(app: AppState, scope: CoroutineScope, overlay: Overlay, target: TvRoute.Player) {
-    var level by remember { mutableIntStateOf(0) }
-    var keyword by remember { mutableStateOf(target.title.substringBefore(" · ")) }
-    var groups by remember { mutableStateOf<List<JsonObject>?>(null) }
-    var status by remember { mutableStateOf("") }
-    var anime by remember { mutableStateOf<Pair<String, JsonObject>?>(null) }
-    var eps by remember { mutableStateOf<List<JsonObject>?>(null) }
-    var sources by remember { mutableStateOf<List<JsonObject>>(emptyList()) }
-    var officialOn by remember { mutableStateOf(false) }
-    var srcName by remember { mutableStateOf("") }
-    var srcUrl by remember { mutableStateOf("https://") }
-    LaunchedEffect(Unit) {
-        if (!DanmakuStyle.loaded.value) DanmakuStyle.load(app)
-        launch { sources = runCatching { app.call("danmaku.getDanmakuConfig") }.getOrNull().arr().mapNotNull { it.obj() } }
-        launch { officialOn = runCatching { app.call("danmaku.getOfficialDanmaku") }.getOrNull().obj().bool("enabled") }
-    }
-    suspend fun saveSources(next: List<JsonObject>) {
-        runCatching {
-            app.call("danmaku.setDanmakuConfig", JsonObject(mapOf("sources" to JsonArray(next))))
-        }.onSuccess {
-            sources = runCatching { app.call("danmaku.getDanmakuConfig") }.getOrNull().arr().mapNotNull { it.obj() }
-        }.onFailure { app.report(it) }
-    }
-    suspend fun search() {
-        status = "搜索中…"; groups = null
-        val r = runCatching { app.call("danmaku.search", args("keyword" to keyword.trim())) }
-        r.onFailure { status = (it as? xyz.linplayer.app.core.CoreException)?.advice ?: "搜索失败" }
-        groups = r.getOrNull().arr().mapNotNull { it.obj() }
-        status = if (r.isSuccess && groups.orEmpty().sumOf { it["animes"].arr().size } == 0) "都没搜到。换个写法试试(原名往往比中文名好使)" else status.takeIf { r.isFailure } ?: ""
-    }
-    when (level) {
-        1 -> TvSidePanel("搜索弹幕", { overlay.close() }, back = { level = 0 }) {
-            Box(Modifier.padding(horizontal = TvSp.x6)) {
-                TvTextField(keyword, { keyword = it }, "片名", 218.dp, Modifier.memo("dm.kw", initial = true), onSubmit = {
-                    if (it.isNotBlank()) scope.launch { search() }
-                })
-            }
-            PanelItem("搜索", onClick = { scope.launch { search() } })
-            if (status.isNotBlank()) PanelItem(status, enabled = false)
-            groups.orEmpty().forEach { g ->
-                PanelGroup(g.str("source_name") ?: "弹幕源")
-                g.str("error")?.let { PanelItem("这个源报错了:$it", enabled = false) }
-                g["animes"].arr().mapNotNull { it.obj() }.forEach { an ->
-                    PanelItem(an.str("anime_title") ?: "作品", sub = an.str("type_description"), chevron = true, onClick = {
-                        anime = (g.str("source_id") ?: "") to an
-                        eps = an["episodes"].arr().mapNotNull { it.obj() }.ifEmpty { null }
-                        level = 2
-                        if (eps == null) scope.launch {
-                            eps = runCatching {
-                                app.call("danmaku.episodes", args("source_id" to (g.str("source_id") ?: ""), "anime_id" to (an.str("anime_id") ?: "")))
-                            }.getOrNull().arr().mapNotNull { it.obj() }
-                        }
-                    })
-                }
-            }
-        }
-        2 -> TvSidePanel(anime?.second.str("anime_title") ?: "选集", { overlay.close() }, back = { level = 1 }) {
-            val list = eps
-            if (list == null) PanelItem("正在取集数…", enabled = false)
-            else if (list.isEmpty()) PanelItem("这部作品下面没有集", enabled = false)
-            list.orEmpty().forEach { ep ->
-                PanelItem(ep.str("episode_title") ?: "第 ? 集", onClick = {
-                    val sid = anime?.first ?: return@PanelItem
-                    scope.launch {
-                        val items = runCatching {
-                            app.call("danmaku.load", args("source_id" to sid, "episode_id" to (ep.str("episode_id") ?: "")))
-                        }.onFailure { app.report(it) }.getOrNull() ?: return@launch
-                        runCatching {
-                            app.call("player.danmakuSet", JsonObject(mapOf("items" to items)))
-                            if (!DanmakuStyle.enabled.value) {
-                                app.call("player.setDanmakuEnabled", args("enabled" to true))
-                                DanmakuStyle.enabled.value = true
-                            }
-                        }.onFailure { app.report(it); return@launch }
-                        DanmakuStyle.reloadLayout(app)
-                        app.toast("挂上 " + (items as? JsonArray)?.size + " 条弹幕", ToastKind.Ok)
-                        overlay.close()
-                    }
-                })
-            }
-        }
-        3 -> TvSidePanel("弹幕源", { overlay.close() }, back = { level = 0 }) {
-            if (officialOn) PanelItem("弹弹Play(官方)", sub = "内置官方弹幕源", enabled = false)
-            if (sources.isEmpty() && !officialOn) PanelItem("还没有弹幕源，请在下方添加 API 地址", enabled = false)
-            sources.forEachIndexed { idx, s ->
-                val n = s.str("name")?.takeIf { it.isNotBlank() } ?: "弹幕源 ${idx + 1}"
-                val u = s.str("api_url") ?: ""
-                PanelItem(n, sub = "$u · 长按删除", onLongClick = {
-                    scope.launch { saveSources(sources.filterIndexed { i, _ -> i != idx }) }
-                })
-            }
-            PanelGroup("添加自定义源")
-            Box(Modifier.padding(horizontal = TvSp.x6)) {
-                TvTextField(srcName, { srcName = it }, "名称(可选)", 218.dp, Modifier.memo("dm.src.name"))
-            }
-            Spacer(Modifier.height(TvSp.x6))
-            Box(Modifier.padding(horizontal = TvSp.x6)) {
-                TvTextField(srcUrl, { srcUrl = it }, "https://弹幕API地址", 218.dp, Modifier.memo("dm.src.url"))
-            }
-            PanelItem("添加并匹配", focused = sources.isEmpty(), onClick = {
-                val u = srcUrl.trim()
-                if (!u.startsWith("http")) { app.toast("地址需以 http:// 或 https:// 开头", ToastKind.Error); return@PanelItem }
-                val n = srcName.trim().ifBlank { "自定义源" }
-                val entry = JsonObject(mapOf("id" to JsonPrimitive("tv-${System.currentTimeMillis()}"), "name" to JsonPrimitive(n), "api_url" to JsonPrimitive(u)))
-                scope.launch {
-                    saveSources(sources + entry)
-                    srcName = ""; srcUrl = "https://"
-                    app.toast("已添加弹幕源", ToastKind.Ok)
-                    if (DanmakuStyle.enabled.value) {
-                        loadDanmakuFor(app, target.itemId, loud = true, fallbackTitle = target.title)
-                    }
-                }
-            })
-        }
-        else -> TvSidePanel("弹幕", { overlay.close() }) {
-            val loadedCount = DanmakuStyle.layout.value?.items?.size ?: 0
-            val totalSources = sources.size + if (officialOn) 1 else 0
-            PanelItem("显示弹幕", sub = if (loadedCount > 0) "已加载 $loadedCount 条" else if (totalSources == 0) "尚未配置弹幕源" else null,
-                switch = DanmakuStyle.enabled.value, focused = true, onClick = {
-                scope.launch { toggleDanmaku(app, target.itemId, !DanmakuStyle.enabled.value, fallbackTitle = target.title) }
-            })
-            PanelItem("重新匹配", onClick = { scope.launch { loadDanmakuFor(app, target.itemId, loud = true, fallbackTitle = target.title) } })
-            PanelItem("搜索弹幕", chevron = true, onClick = { level = 1 })
-            PanelItem("弹幕源", value = if (totalSources > 0) "$totalSources 个" else "未配置", chevron = true, onClick = { level = 3 })
-            PanelGroup("样式")
-            PanelItem("显示区域", value = DanmakuStyle.areaLabel(DanmakuStyle.area.doubleValue), onClick = {
-                scope.launch { DanmakuStyle.set(app, "area", DanmakuStyle.nextArea(DanmakuStyle.area.doubleValue)) }
-            })
-            PanelItem("字号", value = "%.1fx".format(DanmakuStyle.scale.doubleValue), step = true, onStep = { d ->
-                scope.launch { DanmakuStyle.set(app, "scale", DanmakuStyle.step(DanmakuStyle.scale.doubleValue, d > 0, 0.1, 0.1, 3.0)) }
-            })
-            PanelItem("不透明度", value = "%.0f%%".format(DanmakuStyle.opacity.doubleValue * 100), step = true, onStep = { d ->
-                scope.launch { DanmakuStyle.set(app, "opacity", DanmakuStyle.step(DanmakuStyle.opacity.doubleValue, d > 0, 0.1, 0.1, 1.0)) }
-            })
-            PanelItem("速度", value = "%.1fx".format(DanmakuStyle.speed.doubleValue), step = true, onStep = { d ->
-                scope.launch { DanmakuStyle.set(app, "speed", DanmakuStyle.step(DanmakuStyle.speed.doubleValue, d > 0, 0.1, 0.1, 3.0)) }
-            })
-            PanelItem("置顶行数", value = DanmakuStyle.topLines.intValue.toString(), step = true, onStep = { d ->
-                scope.launch { DanmakuStyle.set(app, "top_lines", (DanmakuStyle.topLines.intValue + d).coerceIn(0, 20)) }
-            })
-            PanelItem("置底行数", value = DanmakuStyle.bottomLines.intValue.toString(), step = true, onStep = { d ->
-                scope.launch { DanmakuStyle.set(app, "bottom_lines", (DanmakuStyle.bottomLines.intValue + d).coerceIn(0, 20)) }
-            })
-            PanelItem("合并重复弹幕", switch = DanmakuStyle.merge.value, onClick = {
-                scope.launch { DanmakuStyle.set(app, "merge", !DanmakuStyle.merge.value) }
-            })
-            PanelItem("粗体弹幕", switch = DanmakuStyle.bold.value, onClick = {
-                scope.launch { DanmakuStyle.set(app, "bold", !DanmakuStyle.bold.value) }
-            })
-            PanelItem("进度条热力图", switch = DanmakuStyle.heatmap.value, onClick = {
-                scope.launch { DanmakuStyle.set(app, "heatmap", !DanmakuStyle.heatmap.value) }
             })
         }
     }

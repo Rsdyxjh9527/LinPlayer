@@ -1,12 +1,7 @@
 package xyz.linplayer.app.tv
 
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -18,9 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -28,12 +21,10 @@ import kotlinx.serialization.json.JsonPrimitive
 import xyz.linplayer.app.data.LocalApp
 import xyz.linplayer.app.data.ToastKind
 import xyz.linplayer.app.data.UiPrefs
-import xyz.linplayer.app.data.arr
 import xyz.linplayer.app.data.bool
 import xyz.linplayer.app.data.dbl
 import xyz.linplayer.app.data.obj
 import xyz.linplayer.app.data.str
-import xyz.linplayer.app.data.strList
 import xyz.linplayer.app.ui.pages.ArnetLevelItem
 import xyz.linplayer.app.ui.pages.ArnetStateSnapshot
 import xyz.linplayer.app.ui.pages.applyProgress
@@ -41,12 +32,8 @@ import xyz.linplayer.app.ui.pages.arnetStatusLabel
 import xyz.linplayer.app.ui.pages.formatArnetBytes
 import xyz.linplayer.app.ui.pages.parseArnetProgress
 import xyz.linplayer.app.ui.pages.parseArnetState
-import xyz.linplayer.app.tv.kit.PanelGroup
 import xyz.linplayer.app.tv.kit.PanelItem
-import xyz.linplayer.app.tv.kit.TvSp
 import xyz.linplayer.app.ui.pages.args
-import xyz.linplayer.app.ui.pages.jsonArrayOf
-import xyz.linplayer.app.ui.player.DanmakuStyle
 import xyz.linplayer.app.ui.player.SubStyle
 
 /** 语言 17 项【继承旧 TV】。核心层收 Emby 的三字母码;「自动」传 **null**,不许传空串。 */
@@ -340,146 +327,3 @@ internal fun SubAudioGroup(overlay: Overlay) {
     }
 }
 
-// ---------------------------------------------------------------- 弹幕
-
-@Composable
-internal fun DanmakuGroup(overlay: Overlay) {
-    val app = LocalApp.current
-    val scope = rememberCoroutineScope()
-    var words by remember { mutableStateOf<Pair<List<String>, List<String>>?>(null) }
-    var sources by remember { mutableStateOf<List<JsonObject>>(emptyList()) }
-    var officialOn by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        DanmakuStyle.load(app)
-        launch {
-            val b = runCatching { app.call("danmaku.getBlockwords") }.getOrNull().obj()
-            words = b.strList("words") to b.strList("users")
-        }
-        launch { sources = runCatching { app.call("danmaku.getDanmakuConfig") }.getOrNull().arr().mapNotNull { it.obj() } }
-        launch { officialOn = runCatching { app.call("danmaku.getOfficialDanmaku") }.getOrNull().obj().bool("enabled") }
-    }
-    Column {
-        if (!DanmakuStyle.loaded.value) { SkelRows(5); return@Column }
-        Group("弹幕源")
-        val totalSrc = sources.size + if (officialOn) 1 else 0
-        PanelItem("弹幕源管理", sub = if (officialOn) "含官方弹幕源 · 可添加自定义或 UHD 弹幕 API" else "添加自定义弹幕 API（UHD 账号登录后自动同步）",
-            value = if (totalSrc > 0) "$totalSrc 个" else "未配置", chevron = true, modifier = Modifier.memo("set.dmsources"), onClick = {
-                overlay.open { DanmakuSourcesPanel(sources, officialOn, { overlay.close() }) { sources = it } }
-            })
-        Group("显示")
-        PanelItem("默认显示弹幕", switch = DanmakuStyle.enabled.value, modifier = Modifier.memo("set.dm"), onClick = {
-            toggle(scope, app, { DanmakuStyle.enabled.value }, { DanmakuStyle.enabled.value = it }) {
-                app.call("player.setDanmakuEnabled", args("enabled" to it))
-            }
-        })
-        PanelItem("显示区域", value = DanmakuStyle.areaLabel(DanmakuStyle.area.doubleValue), chevron = true, modifier = Modifier.memo("set.dmarea"), onClick = {
-            overlay.pick("显示区域", listOf("四分之一屏" to 0.25, "半屏" to 0.5, "全屏" to 1.0), DanmakuStyle.area.doubleValue) { v ->
-                scope.launch { DanmakuStyle.set(app, "area", v) }
-            }
-        })
-        PanelItem("字号", value = "%.1fx".format(DanmakuStyle.scale.doubleValue), step = true, modifier = Modifier.memo("set.dmscale"), onStep = { d ->
-            scope.launch { DanmakuStyle.set(app, "scale", DanmakuStyle.step(DanmakuStyle.scale.doubleValue, d > 0, 0.1, 0.1, 3.0)) }
-        })
-        PanelItem("不透明度", value = "%.0f%%".format(DanmakuStyle.opacity.doubleValue * 100), step = true, modifier = Modifier.memo("set.dmop"), onStep = { d ->
-            scope.launch { DanmakuStyle.set(app, "opacity", DanmakuStyle.step(DanmakuStyle.opacity.doubleValue, d > 0, 0.1, 0.1, 1.0)) }
-        })
-        PanelItem("速度", value = "%.1fx".format(DanmakuStyle.speed.doubleValue), step = true, modifier = Modifier.memo("set.dmspeed"), onStep = { d ->
-            scope.launch { DanmakuStyle.set(app, "speed", DanmakuStyle.step(DanmakuStyle.speed.doubleValue, d > 0, 0.1, 0.1, 3.0)) }
-        })
-        PanelItem("置顶行数", value = DanmakuStyle.topLines.intValue.toString(), step = true, modifier = Modifier.memo("set.dmtop"), onStep = { d ->
-            scope.launch { DanmakuStyle.set(app, "top_lines", (DanmakuStyle.topLines.intValue + d).coerceIn(0, 20)) }
-        })
-        PanelItem("置底行数", value = DanmakuStyle.bottomLines.intValue.toString(), step = true, modifier = Modifier.memo("set.dmbot"), onStep = { d ->
-            scope.launch { DanmakuStyle.set(app, "bottom_lines", (DanmakuStyle.bottomLines.intValue + d).coerceIn(0, 20)) }
-        })
-        PanelItem("合并重复弹幕", switch = DanmakuStyle.merge.value, modifier = Modifier.memo("set.dmmerge"), onClick = {
-            scope.launch { DanmakuStyle.set(app, "merge", !DanmakuStyle.merge.value) }
-        })
-        PanelItem("粗体弹幕", switch = DanmakuStyle.bold.value, modifier = Modifier.memo("set.dmbold"), onClick = {
-            scope.launch { DanmakuStyle.set(app, "bold", !DanmakuStyle.bold.value) }
-        })
-        PanelItem("进度条热力图", switch = DanmakuStyle.heatmap.value, modifier = Modifier.memo("set.dmheat"), onClick = {
-            scope.launch { DanmakuStyle.set(app, "heatmap", !DanmakuStyle.heatmap.value) }
-        })
-        Group("屏蔽")
-        val w = words
-        if (w == null) SkelRows(1) else PanelItem("屏蔽词", value = "${w.first.size} 条", chevron = true, modifier = Modifier.memo("set.blockwords"), onClick = {
-            overlay.open { BlockwordsPanel(w, { overlay.close() }) { words = it } }
-        })
-    }
-}
-
-@Composable
-private fun BoxScope.DanmakuSourcesPanel(
-    init: List<JsonObject>, officialOn: Boolean, onClose: () -> Unit, onSaved: (List<JsonObject>) -> Unit,
-) {
-    val app = LocalApp.current
-    val scope = rememberCoroutineScope()
-    var list by remember { mutableStateOf(init) }
-    var name by remember { mutableStateOf("") }
-    var url by remember { mutableStateOf("https://") }
-    fun save(next: List<JsonObject>) {
-        val old = list
-        list = next
-        scope.launch {
-            runCatching { app.call("danmaku.setDanmakuConfig", JsonObject(mapOf("sources" to JsonArray(next)))) }
-                .onSuccess {
-                    val fresh = runCatching { app.call("danmaku.getDanmakuConfig") }.getOrNull().arr().mapNotNull { it.obj() }
-                    list = fresh; onSaved(fresh)
-                }
-                .onFailure { list = old; app.report(it) }
-        }
-    }
-    TvSidePanel("弹幕源", onClose) {
-        if (officialOn) PanelItem("弹弹Play(官方)", sub = "内置官方源", enabled = false)
-        if (list.isEmpty() && !officialOn) PanelItem("还没有弹幕源", enabled = false)
-        list.forEachIndexed { idx, s ->
-            val n = s.str("name")?.takeIf { it.isNotBlank() } ?: "弹幕源 ${idx + 1}"
-            val u = s.str("api_url") ?: ""
-            PanelItem(n, sub = "$u · 长按删除", focused = idx == 0, onLongClick = { save(list.filterIndexed { i, _ -> i != idx }) })
-        }
-        PanelGroup("添加")
-        Box(Modifier.padding(horizontal = TvSp.x6)) { TvTextField(name, { name = it }, "名称(可选)", 218.dp) }
-        Spacer(Modifier.height(TvSp.x6))
-        Box(Modifier.padding(horizontal = TvSp.x6)) { TvTextField(url, { url = it }, "https://弹幕API地址", 218.dp) }
-        PanelItem("添加", focused = list.isEmpty(), onClick = {
-            val u = url.trim()
-            if (!u.startsWith("http")) { app.toast("地址需以 http:// 或 https:// 开头", ToastKind.Error); return@PanelItem }
-            val entry = JsonObject(mapOf(
-                "id" to JsonPrimitive("tv-${System.currentTimeMillis()}"),
-                "name" to JsonPrimitive(name.trim().ifBlank { "自定义源" }),
-                "api_url" to JsonPrimitive(u),
-            ))
-            save(list + entry)
-            name = ""; url = "https://"
-        })
-    }
-}
-
-/** 屏蔽词:列表 + 新增输入框,单条长按删除。长文本在手机遥控页上更好填(§9.2)。 */
-@Composable
-private fun BoxScope.BlockwordsPanel(init: Pair<List<String>, List<String>>, onClose: () -> Unit, onSaved: (Pair<List<String>, List<String>>) -> Unit) {
-    val app = LocalApp.current
-    val scope = rememberCoroutineScope()
-    var list by remember { mutableStateOf(init.first) }
-    var draft by remember { mutableStateOf("") }
-    fun save(next: List<String>) {
-        val old = list
-        list = next
-        scope.launch {
-            runCatching {
-                app.call("danmaku.setBlockwords", JsonObject(mapOf("words" to jsonArrayOf(next), "users" to jsonArrayOf(init.second))))
-            }.onSuccess { onSaved(next to init.second) }.onFailure { list = old; app.report(it) }
-        }
-    }
-    TvSidePanel("屏蔽词", onClose) {
-        Box(Modifier.padding(horizontal = TvSp.x6)) {
-            TvTextField(draft, { draft = it }, "新增一个屏蔽词", 218.dp, onSubmit = { v ->
-                if (v.isNotBlank() && v.trim() !in list) { save(list + v.trim()); draft = "" }
-            })
-        }
-        PanelItem("添加", focused = list.isEmpty(), onClick = { if (draft.isNotBlank()) { save((list + draft.trim()).distinct()); draft = "" } })
-        if (list.isEmpty()) PanelItem("还没有屏蔽词", enabled = false)
-        list.forEachIndexed { idx, word -> PanelItem(word, sub = "长按删除", focused = idx == 0, onLongClick = { save(list - word) }) }
-    }
-}

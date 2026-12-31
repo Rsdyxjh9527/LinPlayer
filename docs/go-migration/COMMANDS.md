@@ -43,16 +43,15 @@
 |---|---|--:|--:|
 | Emby 浏览与详情 | `emby.*` | 44 | 40 |
 | 账号与线路 | `account.*` | 21 | 21 |
-| 播放器 | `player.*` | 58 | 40 |
+| 播放器 | `player.*` | 52 | 34 |
 | 媒体源与数据源 | `source.*` | 30 | 30 |
-| 弹幕 | `danmaku.*` | 17 | 17 |
 | 下载 | `download.*` | 9 | 8 |
 | 设置与偏好 | `prefs.*` | 33 | 21 |
 | 系统 | `system.*` | 20 | 10 |
 | 手机扫码遥控(电视端) | `companion.*` | 4 | 0 |
 | 同步账号与追剧日历 | `sync.*` | 14 | 14 |
 | 插件 | `plugin.*` | 32 | 32 |
-| **合计** | | **282** | **233** |
+| **合计** | | **259** | **210** |
 
 ### Emby 浏览与详情 · `emby.*` — 44 条
 
@@ -160,12 +159,6 @@
 | [x] | `player.setMpvConf` | `set_mpv_conf` | `text: String` | `Result<MpvConf, String>` | ❌ |
 | [x] | `player.setMute` | `set_mute` | `mute: bool` | `Result<(), String>` | ✅ |
 | [x] | `player.setPause` | `set_pause` | `paused: bool` | `Result<(), String>` | ✅ |
-| [x] | `player.danmakuSet` | **新增** | `items: Vec<danmaku::Comment>` | `{count: i64}` | ✅ | <!-- 把 danmaku.autoLoad 取到的弹幕灌进核心层排版。空数组=清空,换片必须发一次 -->
-| [x] | `player.setDanmakuEnabled` | **新增** | `enabled: bool` | `{enabled: bool}` | ✅ | <!-- 弹幕开关,落 prefs.danmaku_enabled。以前三端都在发一条不存在的命令 -->
-| [x] | `player.setDanmakuStyle` | **新增** | `area: f64, scale: f64, opacity: f64, speed: f64, top_lines: i64, bottom_lines: i64, merge: bool, bold: bool, heatmap: bool` | `DanmakuStyle` | ✅ | <!-- 九项显示设置,只传要改的那几个;回的是钳过之后的值,UI 照它刷读数 -->
-| [x] | `player.getDanmakuStyle` | **新增** | `—` | `DanmakuStyle` | ✅ | <!-- 面板打开时回显。不回显的话滑块从写死的默认值起手,和画面上的弹幕对不上 -->
-| [x] | `player.danmakuLayout` | **新增** | `—` | `DanmakuLayout` | ✅ | <!-- 排好版的弹幕(时刻/模式/轨道/宽/颜色/正文)+ 折算过的字号行高滚动时长。灌完语料、改完设置各取一次,UI 自己按帧插位置 -->
-| [x] | `player.danmakuHeatmap` | **新增** | `buckets: Option<i64>, duration: Option<f64>` | `Vec<f64>` | ✅ | <!-- 当前语料的密度(0..1),两端在进度条上画同一份 -->
 | [x] | `player.setPlaybackPrefs` | `set_playback_prefs` | `settings: PlaybackPrefs` | `Result<(), String>` | ✅ |
 | [x] | `player.setScreenshotDir` | `set_screenshot_dir` | `dir: Option<String>` | `Result<ScreenshotDir, String>` | ❌ |
 | [x] | `player.setSecondarySub` | `set_secondary_sub` | `id: String` | `Result<(), String>` | ✅ |
@@ -239,28 +232,6 @@
 | [x] | `source.favorites` | **新增** | `server_id?` | `[]FavGroup` | ✅ |
 | [x] | `source.history` | **新增** | `—` | `[]HistoryEntry` | ✅ |
 | [x] | `source.linkSwitch` | **新增** | `from_server, from_item, to_server, to_item` | `—` | ✅ |
-
-### 弹幕 · `danmaku.*` — 17 条
-
-| 移植 | 新命令名 | 现有名 | 参数 | 返回 | 安卓已注册 |
-|:--:|---|---|---|---|:--:|
-| [x] | `danmaku.autoLoad` | `danmaku_auto_load` | `input: danmaku::MatchInput, options: danmaku::FilterOptions, ch_convert: Option<i32>, anchor_key: Option<String>` | `Comment` | ✅ |
-| [x] | `danmaku.cacheClear` | `danmaku_cache_clear` | `—` | `usize` | ✅ |
-| [x] | `danmaku.cacheSize` | `danmaku_cache_size` | `—` | `u64` | ✅ |
-| [x] | `danmaku.episodes` | `danmaku_episodes` | `source_id: String, anime_id: String, anime_title: String` | `Episode` | ✅ |
-| [x] | `danmaku.filter` | `danmaku_filter` | `comments: Vec<DanmakuComment>, options: danmaku::FilterOptions` | `Comment` | ✅ |
-| [x] | `danmaku.getDanmakuConfig` | `get_danmaku_config` | `—` | `Vec<SourceConfig>` | ✅ |
-| [x] | `danmaku.getOfficialDanmaku` | `get_official_danmaku` | `—` | `OfficialDanmaku` | ✅ |
-| [x] | `danmaku.importBlocklist` | `danmaku_import_blocklist` | `xml: String` | `BlocklistImported` | ✅ |
-| [x] | `danmaku.load` | `danmaku_load` | `episode_id: String, source_id: Option<String>, ch_convert: Option<i32>` | `Comment` | ✅ |
-| [x] | `danmaku.loadLocal` | `danmaku_load_local` | `path: String` | `Comment` | ✅ |
-| [x] | `danmaku.match` | `danmaku_match` | `input: danmaku::MatchInput` | `Result<Vec<danmaku::DanmakuMatchCandidate>, String>` | ✅ |
-| [x] | `danmaku.lastMatch` | **新增** | — | `Option<danmaku::MatchCandidate>` | ✅ | <!-- 上一次 autoLoad 挂上的源和集;没挂上为 null -->
-| [x] | `danmaku.minAutoScore` | `danmaku_min_auto_score` | `—` | `f64` | ✅ |
-| [x] | `danmaku.search` | `danmaku_search` | `keyword: String` | `SourceGroup` | ✅ |
-| [x] | `danmaku.setDanmakuConfig` | `set_danmaku_config` | `sources: Vec<DanmakuServer>` | `Result<(), String>` | ✅ |
-| [x] | `danmaku.getBlockwords` | **新增** | `—` | `Blocklist` | ✅ | <!-- 落库的屏蔽词与屏蔽用户。autoLoad/filter 无条件并进来,不靠调用方传 -->
-| [x] | `danmaku.setBlockwords` | **新增** | `words: Vec<String>, users: Vec<String>` | `Blocklist` | ✅ | <!-- 只传要改的那一半,另一半原样留着 -->
 
 ### 下载 · `download.*` — 9 条
 

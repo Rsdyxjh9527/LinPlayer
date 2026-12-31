@@ -191,7 +191,7 @@ fun OnboardingPage(embedded: Boolean) {
                         "name" to JsonPrimitive(name.trim()),
                     )))
                 }
-                app.toast("已连接 UHD（已自动同步线路与弹幕源）", ToastKind.Ok)
+                app.toast("已连接 UHD（已自动同步线路）", ToastKind.Ok)
                 app.refreshSession()
                 nav?.pop()
             } catch (e: CoreException) {

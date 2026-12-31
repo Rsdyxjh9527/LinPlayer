@@ -72,7 +72,6 @@ private fun strippedSecretLabel(key: String): String = when (key) {
     "proxy_credentials" -> "代理账密"
     "ai_api_key" -> "AI API Key"
     "calendar_unlock_order" -> "爱发电订单号"
-    "uhd_danmaku_token" -> "UHD 弹幕源 Token"
     else -> key
 }
 
@@ -435,7 +434,6 @@ private fun BackupPreviewDialog(
 
     val hasAccounts = preview.bool("has_accounts") || accountCount > 0L
     val hasPrefs = preview.bool("has_prefs")
-    val hasDanmaku = preview.bool("has_danmaku")
     val hasProxy = preview.bool("has_proxy")
     val hasSyncAccounts = preview.bool("has_sync_accounts")
     val hasCompanion = preview.bool("has_companion")
@@ -443,7 +441,6 @@ private fun BackupPreviewDialog(
 
     var selAccounts by remember { mutableStateOf(hasAccounts) }
     var selPrefs by remember { mutableStateOf(hasPrefs) }
-    var selDanmaku by remember { mutableStateOf(hasDanmaku) }
     var selProxy by remember { mutableStateOf(hasProxy) }
     var selSyncAccounts by remember { mutableStateOf(hasSyncAccounts) }
     var selCompanion by remember { mutableStateOf(hasCompanion) }
@@ -452,7 +449,6 @@ private fun BackupPreviewDialog(
     val availableSections = buildList {
         if (hasAccounts) add("accounts" to "服务器账号（$accountCount 台）")
         if (hasPrefs) add("prefs" to "偏好设置")
-        if (hasDanmaku) add("danmaku_sources" to "自定义弹幕源")
         if (hasProxy) add("proxy" to "网络代理配置")
         if (hasSyncAccounts) add("sync_accounts" to "第三方同步账号（Trakt / Bangumi）")
         if (hasCompanion) add("companion" to "电视扫码遥控开关")
@@ -462,7 +458,6 @@ private fun BackupPreviewDialog(
     val selectedMap = mapOf(
         "accounts" to (hasAccounts && selAccounts),
         "prefs" to (hasPrefs && selPrefs),
-        "danmaku_sources" to (hasDanmaku && selDanmaku),
         "proxy" to (hasProxy && selProxy),
         "sync_accounts" to (hasSyncAccounts && selSyncAccounts),
         "companion" to (hasCompanion && selCompanion),
@@ -523,7 +518,6 @@ private fun BackupPreviewDialog(
                     val checked = when (key) {
                         "accounts" -> selAccounts
                         "prefs" -> selPrefs
-                        "danmaku_sources" -> selDanmaku
                         "proxy" -> selProxy
                         "sync_accounts" -> selSyncAccounts
                         "companion" -> selCompanion
@@ -534,7 +528,6 @@ private fun BackupPreviewDialog(
                         when (key) {
                             "accounts" -> selAccounts = v
                             "prefs" -> selPrefs = v
-                            "danmaku_sources" -> selDanmaku = v
                             "proxy" -> selProxy = v
                             "sync_accounts" -> selSyncAccounts = v
                             "companion" -> selCompanion = v

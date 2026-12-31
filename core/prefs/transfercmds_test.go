@@ -23,7 +23,6 @@ func TestBackupExport_SettingsOnlyReturnsWarningAndStrippedSecrets(t *testing.T)
 		ai.APIKey = "sk-secret"
 		p.AITranslate = &ai
 		_ = c.SetPrefs(p)
-		c.DanmakuSources = json.RawMessage(`[{"id":"uhd-builtin","name":"UHD","api_url":"https://u.example/api/v1/danmu/tok"}]`)
 		return nil
 	})
 	if err != nil {
@@ -42,8 +41,8 @@ func TestBackupExport_SettingsOnlyReturnsWarningAndStrippedSecrets(t *testing.T)
 		t.Fatal("withAccounts=false 时也必须返回 warning")
 	}
 	stripped, _ := r.Data["stripped_secrets"].([]any)
-	if len(stripped) != 6 {
-		t.Fatalf("期望剥离 6 类敏感凭据，实得 %v", stripped)
+	if len(stripped) != 5 {
+		t.Fatalf("期望剥离 5 类敏感凭据，实得 %v", stripped)
 	}
 	content, _ := r.Data["content"].(string)
 	for _, secret := range []string{"trakt-tok", "bgm-tok", "sk-secret", "order-123", "/api/v1/danmu/"} {

@@ -101,8 +101,6 @@ internal fun Osd(
     hasPrevEpisode: Boolean,
     hasNextEpisode: Boolean,
     supportsEnhance: Boolean,
-    danmakuEnabled: Boolean,
-    heat: List<Float>,
     introRange: SkipRange?,
     outroRange: SkipRange?,
     chapterMarkers: List<Double>,
@@ -224,7 +222,6 @@ internal fun Osd(
                 position = position,
                 bufferedPosition = bufferedPosition,
                 duration = duration,
-                heat = heat,
                 introRange = introRange,
                 outroRange = outroRange,
                 chapterMarkers = chapterMarkers,
@@ -393,7 +390,6 @@ private fun DynamicProgressBar(
     position: Double,
     bufferedPosition: Double,
     duration: Double,
-    heat: List<Float>,
     introRange: SkipRange?,
     outroRange: SkipRange?,
     chapterMarkers: List<Double>,
@@ -454,7 +450,7 @@ private fun DynamicProgressBar(
             Modifier
                 .weight(1f)
                 .padding(horizontal = Sp.x12)
-                .height(if (heat.isNotEmpty()) 40.dp else 32.dp)
+                .height(32.dp)
                 .onSizeChanged { trackWidthPx = it.width.toFloat().coerceAtLeast(1f) }
                 .pointerInput(enabled) {
                     if (!enabled) return@pointerInput
@@ -496,30 +492,11 @@ private fun DynamicProgressBar(
                 },
             contentAlignment = Alignment.Center,
         ) {
-            if (heat.isNotEmpty()) {
-                Canvas(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(10.dp)
-                        .align(Alignment.TopCenter),
-                ) {
-                    val cw = size.width / heat.size
-                    heat.forEachIndexed { i, v ->
-                        val h = v.coerceIn(0f, 1f) * size.height
-                        if (h > 0.5f) drawRect(
-                            gold.copy(alpha = .45f),
-                            topLeft = Offset(i * cw, size.height - h),
-                            size = Size(cw + .5f, h),
-                        )
-                    }
-                }
-            }
-
             Canvas(
                 Modifier
                     .fillMaxWidth()
                     .height(24.dp)
-                    .align(if (heat.isNotEmpty()) Alignment.BottomCenter else Alignment.Center),
+                    .align(Alignment.Center),
             ) {
                 val th = trackHeight.toPx()
                 val cy = size.height / 2f

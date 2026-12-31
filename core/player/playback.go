@@ -83,7 +83,6 @@ func applyPlaybackDefaults(p config.Prefs, isDolbyVision bool) {
 	/* 字幕样式和弹幕样式同理。以前只在 playFile(探针那条)里压,Emby 起播不经过它 ——
 	   表现是「调好的字幕大小,杀掉重开就回默认,面板上的数还是调过的」。 */
 	applySubStyle()
-	loadDanmakuStyle()
 	// 画面增强档位跟着回来【用户定 2026-09-12:「画面增强需要支持记忆」】。
 	// 和上面两项同理:mpv 的 glsl-shaders 跨文件粘连,每次起播都要重设一遍。
 	applySavedShader(shaderLevelFor(p, currentScope()))

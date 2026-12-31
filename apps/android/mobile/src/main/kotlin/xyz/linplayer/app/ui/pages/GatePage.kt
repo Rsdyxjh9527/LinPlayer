@@ -283,7 +283,7 @@ fun GatePage(
                 when (mode) {
                     0 -> "填写服务器地址与账号即可登录，也可以先测试连通性。"
                     1 -> "粘贴分享文本或线路清单，自动解析并逐条测通导入。"
-                    else -> "支持账号密码、授权码与浏览器一键授权，自动同步线路与官方弹幕源。"
+                    else -> "支持账号密码、授权码与浏览器一键授权，自动同步线路。"
                 }
             )
             Spacer(Modifier.height(Sp.x20))
@@ -649,7 +649,7 @@ fun GatePage(
                                     style = Lp.type.body.copy(fontWeight = FontWeight.SemiBold),
                                 )
                                 Text(
-                                    text = "登录后自动同步线路与官方弹幕源",
+                                    text = "登录后自动同步线路",
                                     color = Lp.colors.fg3,
                                     style = Lp.type.meta,
                                     modifier = Modifier.padding(top = Sp.x2),
@@ -721,7 +721,7 @@ fun GatePage(
                                                 if (uhdName.isNotBlank()) put("name", JsonPrimitive(uhdName.trim()))
                                             }
                                             app.call("uhd.login", JsonObject(params))
-                                            app.toast("已连接 UHD（已自动同步线路与官方弹幕源）", ToastKind.Ok)
+                                            app.toast("已连接 UHD（已自动同步线路）", ToastKind.Ok)
                                             onDone()
                                         }
                                     },
@@ -777,7 +777,7 @@ fun GatePage(
                                                 if (uhdName.isNotBlank()) put("name", JsonPrimitive(uhdName.trim()))
                                             }
                                             app.call("uhd.loginCode", JsonObject(params))
-                                            app.toast("已连接 UHD（已自动同步线路与官方弹幕源）", ToastKind.Ok)
+                                            app.toast("已连接 UHD（已自动同步线路）", ToastKind.Ok)
                                             onDone()
                                         }
                                     },

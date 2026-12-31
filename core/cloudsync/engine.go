@@ -73,7 +73,6 @@ type Scopes struct {
 	Accounts     bool `json:"accounts"`      // 默认关
 	Prefs        bool `json:"prefs"`         // 默认开
 	Credentials  bool `json:"credentials"`   // 默认关（代理账密、Trakt/Bangumi Token、AI Key、订单号）
-	Danmaku      bool `json:"danmaku"`       // 默认开（排除 uhd-builtin）
 	History      bool `json:"history"`       // 默认开
 	Sources      bool `json:"sources"`       // 默认开（收藏 + 换源链路）
 	HiddenResume bool `json:"hidden_resume"` // 默认开
@@ -87,7 +86,6 @@ func DefaultScopes() Scopes {
 		Accounts:     false,
 		Prefs:        true,
 		Credentials:  false,
-		Danmaku:      true,
 		History:      true,
 		Sources:      true,
 		HiddenResume: true,

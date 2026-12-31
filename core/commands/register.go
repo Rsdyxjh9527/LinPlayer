@@ -19,7 +19,6 @@ import (
 	"linplayer/core/clouddrive"
 	"linplayer/core/cloudsync"
 	"linplayer/core/companion"
-	"linplayer/core/danmaku"
 	"linplayer/core/datasource"
 	"linplayer/core/download"
 	"linplayer/core/emby"
@@ -54,7 +53,6 @@ func RegisterAll(version string) {
 	download.RegisterCommands()
 	lpsync.RegisterCommands(version)
 	cloudsync.RegisterCommands()
-	danmaku.RegisterCommands()
 	companion.RegisterCommands()
 	plugin.RegisterCommands()
 	datasource.RegisterCommands(version)

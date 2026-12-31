@@ -144,23 +144,6 @@ func (a *realDataAdapter) ExportBlob(blob string, scopes Scopes) (map[string]jso
 			}
 		}
 
-	case "danmaku_sources":
-		if len(bytes.TrimSpace(snap.DanmakuSources)) > 0 {
-			var list []map[string]any
-			if err := json.Unmarshal(snap.DanmakuSources, &list); err == nil {
-				for _, item := range list {
-					id, _ := item["id"].(string)
-					if id == "" || id == "uhd-builtin" {
-						continue
-					}
-					b, err := json.Marshal(item)
-					if err == nil {
-						out[id] = b
-					}
-				}
-			}
-		}
-
 	case "history":
 		for _, rec := range history.Shared().LoadAll() {
 			if rec.RecordID == "" {
@@ -346,27 +329,6 @@ func (a *realDataAdapter) ApplyBlob(blob string, active map[string]json.RawMessa
 					c.Prefs = b
 				}
 			}
-			return nil
-		})
-
-	case "danmaku_sources":
-		return config.Update(func(c *config.AppConfig) error {
-			var list []json.RawMessage
-			keys := make([]string, 0, len(active))
-			for k := range active {
-				if k != "uhd-builtin" {
-					keys = append(keys, k)
-				}
-			}
-			sort.Strings(keys)
-			for _, k := range keys {
-				list = append(list, active[k])
-			}
-			b, err := json.Marshal(list)
-			if err != nil {
-				return err
-			}
-			c.DanmakuSources = b
 			return nil
 		})
 

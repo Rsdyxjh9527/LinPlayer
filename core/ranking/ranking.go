@@ -19,7 +19,8 @@ import (
 	"strings"
 	"time"
 
-	"linplayer/core/danmaku"
+	"crypto/sha256"
+	"encoding/base64"
 	"linplayer/core/httpx"
 	"linplayer/core/paths"
 	"linplayer/core/secrets"
@@ -137,7 +138,7 @@ func fetchDandanWithCreds(ctx context.Context, cat *Category, appID, secret stri
 	body, status, err := httpx.GetJSON(ctx, httpx.Client(), u, map[string][]string{
 		"X-AppId":     {appID},
 		"X-Timestamp": {strconv.FormatInt(ts, 10)},
-		"X-Signature": {danmaku.Signature(appID, path, ts, secret)},
+		"X-Signature": {dandanSignature(appID, path, ts, secret)},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("请求弹弹Play 失败: %w", err)
@@ -359,4 +360,11 @@ func fetchWith(ctx context.Context, categoryID string, forceRefresh bool, dandan
 		cachePut(categoryID, list)
 	}
 	return list, nil
+}
+
+// dandanSignature 弹弹Play 官方签名:base64(sha256(AppId + Timestamp + Path + AppSecret))。
+func dandanSignature(appID, path string, ts int64, secret string) string {
+	h := sha256.New()
+	h.Write([]byte(appID + strconv.FormatInt(ts, 10) + path + secret))
+	return base64.StdEncoding.EncodeToString(h.Sum(nil))
 }

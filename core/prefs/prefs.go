@@ -82,9 +82,6 @@ func RegisterCommands(version string) {
 		if v, ok := a["sub_enabled"].(bool); ok {
 			p.SubEnabled = v
 		}
-		if v, ok := a["danmaku_enabled"].(bool); ok {
-			p.DanmakuEnabled = v
-		}
 		/* 窗口尺寸。**要夹一下**:关窗口那一刻拿到的可能是 0(最小化时
 		   某些窗口管理器报的就是 0),存进去下次开机就是一条缝。
 		   0 本身是合法的「没记过」,所以只拒 1~199 这段离谱值。 */

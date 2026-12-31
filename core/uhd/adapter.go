@@ -1,11 +1,7 @@
 package uhd
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
-	"errors"
-	"log"
 	"net/http"
 	"net/url"
 	"sort"
@@ -15,7 +11,6 @@ import (
 
 	"linplayer/core/account"
 	"linplayer/core/config"
-	"linplayer/core/danmaku"
 	"linplayer/core/emby"
 	"linplayer/core/httpx"
 )
@@ -169,7 +164,7 @@ func Default() *Client {
 	return defaultAdapter.client
 }
 
-// initAdapter 初始化适配器并向 emby / account / danmaku 注册钩子。
+// initAdapter 初始化适配器并向 emby / account 注册钩子。
 func initAdapter() {
 	defaultAdapter = &Adapter{
 		client:       NewClient(),
@@ -190,28 +185,6 @@ func initAdapter() {
 	}
 	account.ProbeAccountHook = func(ctx context.Context, acc *config.Account, lineURL string) *int64 {
 		return defaultAdapter.ProbeLine(ctx, acc, lineURL)
-	}
-	danmaku.ExtraSourcesFunc = func() []danmaku.SourceConfig {
-		CleanupLegacyDanmuSource()
-		acc := config.Current().ActiveAccount()
-		if acc == nil || !acc.IsUHD() || acc.Token == "" {
-			return nil
-		}
-		if !AllowDanmu() {
-			return nil
-		}
-		apiBase := strings.TrimRight(acc.ActiveLineURL(), "/")
-		if apiBase == "" {
-			return nil
-		}
-		return []danmaku.SourceConfig{
-			{
-				ID:       "uhd-builtin",
-				Name:     "UHD 内置弹幕",
-				APIURL:   apiBase + "/api/v1/danmu/" + url.PathEscape(acc.Token),
-				AuthType: danmaku.AuthNone,
-			},
-		}
 	}
 }
 
@@ -245,63 +218,6 @@ func (a *Adapter) lookup(id string) (itemMeta, bool) {
 	defer a.metaMu.RUnlock()
 	m, ok := a.meta[id]
 	return m, ok
-}
-
-var errDanmuNoChange = errors.New("no legacy uhd-builtin entry")
-
-// CleanupLegacyDanmuSource 幂等清除旧版本持久化写入 config.json / danmaku_sources 中的 uhd-builtin 条目。
-// 运行时 UHD 弹幕源完全由 danmaku.ExtraSourcesFunc 动态注入，避免含 Token 的 URL 落盘泄露。
-func CleanupLegacyDanmuSource() int {
-	snap := config.Snapshot()
-	if snap == nil || !bytes.Contains(snap.DanmakuSources, []byte("uhd-builtin")) {
-		return 0
-	}
-	removed := 0
-	err := config.Update(func(c *config.AppConfig) error {
-		if len(c.DanmakuSources) == 0 {
-			return errDanmuNoChange
-		}
-		var list []danmaku.SourceConfig
-		if err := json.Unmarshal(c.DanmakuSources, &list); err != nil {
-			return errDanmuNoChange
-		}
-		kept := make([]danmaku.SourceConfig, 0, len(list))
-		for _, s := range list {
-			if s.ID == "uhd-builtin" {
-				removed++
-				continue
-			}
-			kept = append(kept, s)
-		}
-		if removed == 0 {
-			return errDanmuNoChange
-		}
-		b, err := json.Marshal(kept)
-		if err != nil {
-			return err
-		}
-		c.DanmakuSources = b
-		return nil
-	})
-	if err != nil && !errors.Is(err, errDanmuNoChange) && !errors.Is(err, config.ErrNotLoaded) {
-		log.Printf("uhd: 清理遗留 uhd-builtin 弹幕源失败: %v", err)
-		return 0
-	}
-	return removed
-}
-
-// SyncDanmuSource 计算当前 UHD 账号的运行时弹幕 API 地址（不再将含 Token 的 uhd-builtin 写入配置持久化），
-// 并顺便幂等清理旧版本遗留在配置中的 uhd-builtin 持久化条目。
-func SyncDanmuSource(acc *config.Account) string {
-	CleanupLegacyDanmuSource()
-	if acc == nil || !acc.IsUHD() || acc.Token == "" {
-		return ""
-	}
-	apiBase := strings.TrimRight(acc.ActiveLineURL(), "/")
-	if apiBase == "" {
-		return ""
-	}
-	return apiBase + "/api/v1/danmu/" + url.PathEscape(acc.Token)
 }
 
 // AccountMode 读取账号保存的馆模式（normal / anime），默认 normal。
@@ -388,7 +304,6 @@ func (a *Adapter) SyncLines(ctx context.Context, acc *config.Account) (int, erro
 			acc.ActiveLine = 0
 		}
 	}
-	SyncDanmuSource(acc)
 	return added, nil
 }
 

@@ -766,10 +766,6 @@ func TestRealDataAdapter_ExcludesSecretsAndLocalKeys(t *testing.T) {
 			"calendar_unlock_order": "ORDER-SECRET-123",
 			"ai_translate": {"provider": "openai", "api_key": "sk-secret-abc", "model": "gpt-4o-mini"}
 		}`)
-		c.DanmakuSources = json.RawMessage(`[
-			{"id": "uhd-builtin", "url": "https://uhd/api/v1/danmu/secret-token"},
-			{"id": "custom-1", "url": "https://danmu.example"}
-		]`)
 		return nil
 	})
 	if err != nil {
@@ -792,16 +788,6 @@ func TestRealDataAdapter_ExcludesSecretsAndLocalKeys(t *testing.T) {
 		t.Fatalf("ai api_key leaked into prefs blob when Credentials=false")
 	}
 
-	dm, err := ad.ExportBlob("danmaku_sources", scopes)
-	if err != nil {
-		t.Fatalf("ExportBlob danmaku_sources: %v", err)
-	}
-	if _, ok := dm["uhd-builtin"]; ok {
-		t.Fatalf("uhd-builtin leaked into danmaku_sources blob")
-	}
-	if _, ok := dm["custom-1"]; !ok {
-		t.Fatalf("expected custom-1 in danmaku_sources blob")
-	}
 
 	creds, err := ad.ExportBlob("credentials", scopes)
 	if err != nil || len(creds) != 0 {

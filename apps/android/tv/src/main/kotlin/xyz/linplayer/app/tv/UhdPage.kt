@@ -208,10 +208,9 @@ fun UhdHubPage() {
     var reload by remember { mutableIntStateOf(0) }
     var statusErr by remember { mutableStateOf("") }
 
-    // 1. 概览：订阅、流量、官方弹幕、播放线路
+    // 1. 概览：订阅、流量、播放线路
     var traffic by remember { mutableStateOf<JsonObject?>(null) }
     var sub by remember { mutableStateOf<JsonObject?>(null) }
-    var danmuSynced by remember { mutableStateOf(false) }
     var serverId by remember { mutableStateOf("") }
     var lines by remember { mutableStateOf<List<UhdLineRow>>(emptyList()) }
 
@@ -268,11 +267,6 @@ fun UhdHubPage() {
         }
     }
 
-    suspend fun loadDanmuState() {
-        val list = runCatching { app.call("danmaku.getDanmakuConfig") }.getOrNull().arr().mapNotNull { it.obj() }
-        danmuSynced = list.any { it.str("id") == "uhd-builtin" && !it.str("api_url").isNullOrBlank() }
-    }
-
     suspend fun loadOverview() {
         statusErr = ""
         val trRes = runCatching { app.call("uhd.traffic") }
@@ -282,7 +276,6 @@ fun UhdHubPage() {
         subRes.onSuccess { sub = it.obj() }
             .onFailure { if (statusErr.isEmpty()) statusErr = "套餐读取失败：${it.message ?: "请稍后重试"}" }
         loadAccountLines(preserveResults = true)
-        loadDanmuState()
     }
 
     suspend fun loadLibraryPrefs() {
@@ -355,9 +348,8 @@ fun UhdHubPage() {
                 app.call("account.setActiveLine", args("server_id" to serverId, "index" to target.index))
             }.onSuccess {
                 runCatching { app.call("uhd.traffic") }
-                app.toast("已切换 UHD 主线路并同步弹幕源", ToastKind.Ok)
+                app.toast("已切换 UHD 主线路", ToastKind.Ok)
                 loadAccountLines(preserveResults = true)
-                loadDanmuState()
             }.onFailure { app.report(it) }
         }
     }
@@ -370,19 +362,8 @@ fun UhdHubPage() {
         scope.launch {
             runCatching { app.call("account.syncLines", args("server_id" to serverId)) }
                 .onSuccess {
-                    app.toast("已刷新播放线路并同步弹幕源", ToastKind.Ok)
+                    app.toast("已刷新播放线路", ToastKind.Ok)
                     loadOverview()
-                }
-                .onFailure { app.report(it) }
-        }
-    }
-
-    fun syncDanmu() {
-        scope.launch {
-            runCatching { app.call("uhd.traffic") }
-                .onSuccess {
-                    loadDanmuState()
-                    app.toast("UHD 官方弹幕源已同步至「设置 → 弹幕源」", ToastKind.Ok)
                 }
                 .onFailure { app.report(it) }
         }
@@ -604,7 +585,7 @@ fun UhdHubPage() {
 
             when (tab) {
                 // ════════════════════════════════════════════════════════
-                // TAB 0: 概览（左 5 = 订阅 + 流量 + 官方弹幕，右 7 = 播放线路）
+                // TAB 0: 概览（左 5 = 订阅 + 流量，右 7 = 播放线路）
                 // ════════════════════════════════════════════════════════
                 0 -> item("overview") {
                     Row(
@@ -692,30 +673,6 @@ fun UhdHubPage() {
                                 }
                             }
 
-                            // 官方弹幕卡
-                            UhdCard(padding = TvSp.x16) {
-                                Row(
-                                    Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TvSp.x8)) {
-                                        TvText("官方弹幕", tvType.body, TvC.fg, weight = TvW.bold)
-                                        UhdPillBadge(
-                                            label = if (danmuSynced) "已同步" else "未同步",
-                                            bg = if (danmuSynced) TvC.ok.copy(alpha = 0.16f) else TvC.surface2,
-                                            fg = if (danmuSynced) TvC.ok else TvC.fg3,
-                                            bd = if (danmuSynced) TvC.ok.copy(alpha = 0.32f) else Color.Transparent,
-                                            showDot = danmuSynced,
-                                        )
-                                    }
-                                    UhdCompactButton(
-                                        label = "同步",
-                                        modifier = Modifier.memo("uhd.danmu.sync").focusProperties { up = tabReqs[0] },
-                                        onClick = { syncDanmu() },
-                                    )
-                                }
-                            }
                         }
 
                         // 右栏：播放线路列表（不展示 URL 保护隐私）

@@ -526,7 +526,6 @@ nav button.on{color:var(--fg)}
         <button class="cat-btn on" data-cat="playback">播放</button>
         <button class="cat-btn" data-cat="skip">跳过片头尾</button>
         <button class="cat-btn" data-cat="sub">字幕与音轨</button>
-        <button class="cat-btn" data-cat="danmaku">弹幕</button>
         <button class="cat-btn" data-cat="network">网络代理</button>
         <button class="cat-btn" data-cat="mihomo">Mihomo</button>
         <button class="cat-btn" data-cat="scraper">刮削与 AI</button>
@@ -609,24 +608,6 @@ nav button.on{color:var(--fg)}
           <input id="s-sub-scale" type="range" min="60" max="160" value="100" class="slider">
         </div>
         <button id="s-save-prefs" class="btn btn-pri btn-full">保存字幕与音轨</button>
-      </div>
-
-      <!-- 4. 弹幕 -->
-      <div id="cat-danmaku" class="cat-pane card hidden">
-        <div class="card-title">弹幕设置</div>
-        <div class="row-between">
-          <span style="font-size:12px;font-weight:500">开启弹幕</span>
-          <button id="s-dm-en" class="sw" role="switch"></button>
-        </div>
-        <div class="field sep">
-          <label><span>弹幕不透明度</span><span id="s-dm-op-v" class="tabular">80%</span></label>
-          <input id="s-dm-op" type="range" min="20" max="100" value="80" class="slider">
-        </div>
-        <div class="field sep">
-          <label>弹幕屏蔽词（一行一个）</label>
-          <textarea id="s-words" class="input" rows="4" placeholder="剧透&#10;刷屏词…" autocapitalize="off" spellcheck="false"></textarea>
-        </div>
-        <button id="s-save-danmaku" class="btn btn-pri btn-full">保存弹幕与屏蔽词</button>
       </div>
 
       <!-- 5. 网络代理 -->
@@ -1514,7 +1495,6 @@ for (const id of ["s-alang", "s-slang"]) {
 }
 
 $("s-sub-scale").oninput = () => { $("s-sub-scale-v").textContent = $("s-sub-scale").value + "%"; };
-$("s-dm-op").oninput = () => { $("s-dm-op-v").textContent = $("s-dm-op").value + "%"; };
 $("s-sc-th").oninput = () => {
   const n = Number($("s-sc-th").value);
   $("s-sc-th-v").textContent = n + " 线程";
@@ -1525,14 +1505,12 @@ let proxyCache = {}, prefsCache = {}, prefetchCache = {};
 
 async function loadSettings() {
   const silent = (p) => p.catch(() => null);
-  const [pf, pb, pr, pft, ss, ds, bw, mh, ai, lm, wd, cs] = await Promise.all([
+  const [pf, pb, pr, pft, ss, mh, ai, lm, wd, cs] = await Promise.all([
     silent(api("prefs.getPrefs", {})),
     silent(api("player.getPlaybackPrefs", {})),
     silent(api("prefs.getProxy", {})),
     silent(api("prefs.getPrefetchSettings", {})),
     silent(api("player.getSubStyle", {})),
-    silent(api("player.getDanmakuStyle", {})),
-    silent(api("danmaku.getBlockwords", {})),
     silent(api("mihomo.status", {})),
     silent(api("prefs.getAiTranslate", {})),
     silent(api("localmedia.getSettings", {})),
@@ -1544,7 +1522,6 @@ async function loadSettings() {
     $("s-alang").value = pf.audio_lang || "";
     $("s-slang").value = pf.sub_lang || "";
     setSw("s-sub-en", pf.sub_enabled);
-    setSw("s-dm-en", pf.danmaku_enabled);
     $("s-ver-regex").value = pf.version_regex || "";
   }
   if (pb) {
@@ -1565,11 +1542,6 @@ async function loadSettings() {
     const pct = Math.round(ss.scale * 100);
     $("s-sub-scale").value = pct; $("s-sub-scale-v").textContent = pct + "%";
   }
-  if (ds && ds.opacity != null) {
-    const pct = Math.round(ds.opacity * 100);
-    $("s-dm-op").value = pct; $("s-dm-op-v").textContent = pct + "%";
-  }
-  if (bw) $("s-words").value = (bw.words || []).join("\n");
   if (pr) {
     proxyCache = pr;
     $("s-ptype").value = pr.type || "none";
@@ -1657,16 +1629,6 @@ $("s-save-prefs").onclick = () => busy($("s-save-prefs"), "保存中…", async 
   } catch (e) { fail(e); }
 });
 
-$("s-save-danmaku").onclick = () => busy($("s-save-danmaku"), "保存中…", async () => {
-  try {
-    await api("prefs.setPrefs", { danmaku_enabled: swVal("s-dm-en") });
-    await api("player.setDanmakuStyle", { opacity: Number($("s-dm-op").value) / 100 });
-    await api("danmaku.setBlockwords", {
-      words: $("s-words").value.split("\n").map((s) => s.trim()).filter(Boolean),
-    });
-    toast("弹幕设置已保存");
-  } catch (e) { fail(e); }
-});
 
 $("s-save-proxy").onclick = () => busy($("s-save-proxy"), "保存中…", async () => {
   try {

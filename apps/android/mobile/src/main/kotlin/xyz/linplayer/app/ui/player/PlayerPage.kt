@@ -45,7 +45,6 @@ import androidx.navigation.toRoute
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 import xyz.linplayer.app.core.toJsonObject
 import xyz.linplayer.app.data.Item
 import xyz.linplayer.app.data.LocalApp
@@ -116,7 +115,6 @@ fun PlayerPage(nav: NavController, entry: NavBackStackEntry) {
     var duration by remember { mutableDoubleStateOf(0.0) }
     var paused by remember { mutableStateOf(false) }
     var buffering by remember { mutableStateOf(true) }
-    var seekEpoch by remember { mutableLongStateOf(0L) }
     /** ☠ 「时间真的往前走了」才撤黑幕,不是 `position > 0`。 */
     var everMoved by remember { mutableStateOf(false) }
     var speed by remember { mutableDoubleStateOf(1.0) }
@@ -126,7 +124,6 @@ fun PlayerPage(nav: NavController, entry: NavBackStackEntry) {
     var speedMenuOpen by remember { mutableStateOf(false) }
     var ringSpeedOpen by remember { mutableStateOf(false) }
     var panel by remember { mutableStateOf<String?>(null) }
-    var dmSearch by remember { mutableStateOf(false) }
     var srcSwitch by remember { mutableStateOf(false) }
 
     // 同看房间（Watch Party）实时快照与同步守卫
@@ -141,20 +138,6 @@ fun PlayerPage(nav: NavController, entry: NavBackStackEntry) {
     var suppressWpOutbound by remember { mutableStateOf(false) }
     var lastHostSpeedEmitAtMs by remember { mutableLongStateOf(0L) }
     var lastGuestSeekToastMs by remember { mutableLongStateOf(0L) }
-
-    // 弹幕密度热力图
-    var heat by remember { mutableStateOf<List<Float>>(emptyList()) }
-    LaunchedEffect(DanmakuStyle.enabled.value, DanmakuStyle.heatmap.value, duration, activeItemId) {
-        heat = if (!DanmakuStyle.enabled.value || !DanmakuStyle.heatmap.value) emptyList()
-        else runCatching {
-            app.call("player.danmakuHeatmap", args("buckets" to 120, "duration" to duration))
-        }.getOrNull().arr().mapNotNull {
-            (it as? kotlinx.serialization.json.JsonPrimitive)?.content?.toFloatOrNull()
-        }
-    }
-    LaunchedEffect(activeItemId, activeTitle) {
-        startDanmakuFor(app, activeItemId, fallbackTitle = activeTitle)
-    }
 
     // 章节与片头/片尾跳过区间
     var introRange by remember(activeItemId) { mutableStateOf<SkipRange?>(null) }
@@ -580,7 +563,6 @@ fun PlayerPage(nav: NavController, entry: NavBackStackEntry) {
             return
         }
         val clamped = if (duration > 0) t.coerceIn(0.0, duration) else t.coerceAtLeast(0.0)
-        seekEpoch++
         if (exo != null) exo.seekTo((clamped * 1000).toLong())
         else scope.launch { runCatching { app.call("player.seek", args("pos" to clamped)) } }
         if (!fromSync && latestWpConnected && latestWpIsHost) {
@@ -759,20 +741,6 @@ fun PlayerPage(nav: NavController, entry: NavBackStackEntry) {
             ExoSurface(exo, subOff = subOff, fit = videoFit, hintAr = srcAr, m = Modifier.fillMaxSize())
         else VideoSurface(app.core, Modifier.fillMaxSize())
 
-        // 弹幕层
-        val exoClockProvider = remember(exo) { exo?.let { e -> { e.currentPosition / 1000.0 } } }
-        if (DanmakuStyle.enabled.value) DanmakuLayer(
-            layout = DanmakuStyle.layout.value,
-            positionProvider = { position },
-            paused = paused,
-            speed = if (boost2x) 2.0 else speed,
-            modifier = Modifier.fillMaxSize(),
-            buffering = buffering,
-            seekEpoch = seekEpoch,
-            mediaKey = activeItemId,
-            clockProvider = exoClockProvider,
-        )
-
         // 插件覆盖层（非交互）
         xyz.linplayer.app.ui.plugin.PlayerOverlays(pluginOverlays, interactive = false)
 
@@ -889,8 +857,6 @@ fun PlayerPage(nav: NavController, entry: NavBackStackEntry) {
             hasNextEpisode = nextEpisode != null,
             exo = exo,
             videoFit = videoFit,
-            danmakuEnabled = DanmakuStyle.enabled.value,
-            heat = heat,
             introRange = introRange,
             outroRange = outroRange,
             chapterMarkers = chapterMarkers,
@@ -955,7 +921,6 @@ fun PlayerPage(nav: NavController, entry: NavBackStackEntry) {
             },
             onOpenPanel = { panel = it },
             onClosePanel = { panel = null },
-            onSearchDanmaku = { dmSearch = true },
             onFitChange = { f ->
                 videoFit = f
                 if (exo == null) scope.launch {
@@ -1066,8 +1031,6 @@ fun PlayerPage(nav: NavController, entry: NavBackStackEntry) {
             )
         }
 
-        // 弹幕搜索居中模态弹窗
-        if (dmSearch) DanmakuSearchDialog(activeItemId, activeTitle) { dmSearch = false }
     }
 }
 
