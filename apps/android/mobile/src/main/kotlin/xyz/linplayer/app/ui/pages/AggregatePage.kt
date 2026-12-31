@@ -120,7 +120,18 @@ fun AggregatePage(nav: NavController) {
                         Hairline(Modifier.padding(start = Sp.x16, end = Sp.x16, top = Sp.x16))
                     }
                 }
-                item("head-${g.serverId}") { ServerHead(g) }
+                item("head-${g.serverId}") {
+                    ServerHead(g, onSwitch = if (g.active) null else ({
+                        scope.launch {
+                            runCatching {
+                                app.call("account.setActiveServer", args("server_id" to g.serverId))
+                            }.onSuccess {
+                                app.refreshSession()
+                                reload++
+                            }.onFailure { app.report(it) }
+                        }
+                    }))
+                }
                 g.error?.let { err ->
                     item("err-${g.serverId}") {
                         ServerErrorNote(err)
@@ -256,7 +267,7 @@ private data class Overview(
 }
 
 @Composable
-private fun ServerHead(g: Overview) {
+private fun ServerHead(g: Overview, onSwitch: (() -> Unit)? = null) {
     val c = Lp.colors
     val dotColor = when {
         g.error != null -> c.bad
@@ -271,6 +282,7 @@ private fun ServerHead(g: Overview) {
 
     Row(
         Modifier.fillMaxWidth()
+            .then(if (onSwitch != null) Modifier.pressable(onClick = onSwitch) else Modifier)
             .padding(start = Sp.x16, end = Sp.x16, top = Sp.x16, bottom = Sp.x4),
         verticalAlignment = Alignment.CenterVertically,
     ) {
