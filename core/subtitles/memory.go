@@ -161,10 +161,35 @@ func (s *Service) Recall(key string) RecallResponse {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	idx := s.loadMemoryIndex()
-	return RecallResponse{
+	resp := RecallResponse{
 		Primary:   s.recallSlot(idx, key, false),
 		Secondary: s.recallSlot(idx, key, true),
 	}
+	// 旧记忆只按 服务器|条目id 记,服务器地址或条目 id 变了就对不上。
+	// 按番号查时兜底扫描索引:字幕标题带同一番号的旧记忆也算命中。
+	if !resp.Primary.Found && strings.HasPrefix(key, "code|") {
+		code := strings.TrimPrefix(key, "code|")
+		var best *memoryEntry
+		for _, e := range idx {
+			if ExtractJavCode(e.Title) != code {
+				continue
+			}
+			if best == nil || e.UpdatedAt > best.UpdatedAt {
+				ee := e
+				best = &ee
+			}
+		}
+		if best != nil {
+			p := filepath.Join(s.memoryDir(), best.File)
+			if st, err := os.Stat(p); err == nil && st.Size() > 0 {
+				resp.Primary = RememberedSubtitle{
+					Found: true, LocalPath: p, Title: best.Title, Lang: best.Lang,
+					Source: best.Source, Ext: best.Ext,
+				}
+			}
+		}
+	}
+	return resp
 }
 
 func (s *Service) ForgetMemory(key string, secondary bool) {

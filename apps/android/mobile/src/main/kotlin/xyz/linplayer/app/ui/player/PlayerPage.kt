@@ -383,7 +383,7 @@ fun PlayerPage(nav: NavController, entry: NavBackStackEntry) {
     )
 
     // 视频字幕记忆:上次给这个视频加载过的在线字幕,起播后直接挂载
-    LaunchedEffect(activeItemId, everMoved, engine) {
+    LaunchedEffect(activeItemId, everMoved, engine, activeTitle) {
         if (!everMoved || loadedOnlineSubs.isNotEmpty()) return@LaunchedEffect
         var foundRes: kotlinx.serialization.json.JsonObject? = null
         for (key in subtitleMemoryKeys(app.session.value?.server, activeItemId, activeTitle)) {
@@ -409,6 +409,8 @@ fun PlayerPage(nav: NavController, entry: NavBackStackEntry) {
                 loadedOnlineSubs = loadedOnlineSubs.filterNot { it.key == loaded.key } + loaded
                 rememberedSubLoaded = true
                 app.toast("已自动加载上次字幕：${loaded.title}", ToastKind.Ok)
+            }.onFailure {
+                app.toast("上次字幕挂载失败：${it.message ?: "未知错误"}", ToastKind.Err)
             }
         }
     }
