@@ -730,11 +730,23 @@ fun DetailPage(nav: NavController, entry: NavBackStackEntry) {
                         }
                     }
 
-                    // 媒体信息（仅电影与单集）
+                    // 媒体信息（仅电影与单集，可折叠，默认收起）
                     if (!isSeries && !isBoxSet && ver != null) {
                         item("media") {
-                            SectionTitle("媒体信息")
-                            MediaCards(ver)
+                            var mediaExpanded by rememberSaveable(currentItemId) { mutableStateOf(false) }
+                            SectionTitle(
+                                text = "媒体信息",
+                                m = Modifier.pressable(onClick = { mediaExpanded = !mediaExpanded }),
+                                trailing = {
+                                    Icon(
+                                        if (mediaExpanded) LpIcons.chevU else LpIcons.chevD,
+                                        contentDescription = if (mediaExpanded) "收起媒体信息" else "展开媒体信息",
+                                        modifier = Modifier.size(18.dp),
+                                        tint = c.fg3,
+                                    )
+                                },
+                            )
+                            if (mediaExpanded) MediaCards(ver)
                         }
                     }
 
