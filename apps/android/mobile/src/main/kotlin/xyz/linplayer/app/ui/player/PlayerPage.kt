@@ -410,7 +410,7 @@ fun PlayerPage(nav: NavController, entry: NavBackStackEntry) {
                 rememberedSubLoaded = true
                 app.toast("已自动加载上次字幕：${loaded.title}", ToastKind.Ok)
             }.onFailure {
-                app.toast("上次字幕挂载失败：${it.message ?: "未知错误"}", ToastKind.Err)
+                app.toast("上次字幕挂载失败：${it.message ?: "未知错误"}", ToastKind.Error)
             }
         }
     }
