@@ -259,6 +259,8 @@ func baseOptions(hwdec, shaderCacheDir, confDir string) [][2]string {
 		// 开启时任意上游 HTTP 404/403 都会触发 ytdl 子进程拉起失败并掩盖真实错误。
 		[2]string{"ytdl", "no"},
 		[2]string{"keep-open", "yes"},
+		// 起播不等缓冲攒够:先出画面,边播边缓冲(115 直链首帧优先)
+		[2]string{"cache-pause-initial", "no"},
 		// 播放期间禁止触发系统屏保/息屏(配合宿主层 SetThreadExecutionState 双保险,解决笔记本播放中自动待机)
 		[2]string{"stop-screensaver", "yes"},
 		// N1:CVE-2026-8461。迁移必带清单的第一条,在这里就带上,别等以后补

@@ -116,13 +116,13 @@ fun rememberExoPlayer(enabled: Boolean, preferredSubLang: String?): ExoPlayer? {
         val loadControl = if (lowMem) {
             DefaultLoadControl.Builder()
                 .setTargetBufferBytes(32 * 1024 * 1024)
-                .setBufferDurationsMs(10_000, 25_000, 2_000, 4_000)
+                .setBufferDurationsMs(10_000, 25_000, 800, 1_500)
                 .setPrioritizeTimeOverSizeThresholds(false)
                 .build()
         } else {
             DefaultLoadControl.Builder()
                 .setTargetBufferBytes(96 * 1024 * 1024)
-                .setBufferDurationsMs(25_000, 50_000, 2_500, 5_000)
+                .setBufferDurationsMs(25_000, 50_000, 800, 1_500)
                 .setPrioritizeTimeOverSizeThresholds(false)
                 .build()
         }
