@@ -201,7 +201,6 @@ fun ServersPage(nav: NavController) {
         }
     }
 
-    val hasUhd = remember(accounts) { accounts.any { it.isUhd } }
     val scrolled = if (gridMode) rememberScrolled(grid) else rememberScrolled(list)
 
     LpScaffold(
@@ -249,11 +248,6 @@ fun ServersPage(nav: NavController) {
                     horizontalArrangement = Arrangement.spacedBy(Sp.x10),
                     verticalArrangement = Arrangement.spacedBy(Sp.x10),
                 ) {
-                    if (!hasUhd) {
-                        item("uhd-login-card") {
-                            UhdLoginGridCard(onClick = { nav.navigate(Route.AddUhdServer) })
-                        }
-                    }
                     gridItems(accounts, key = { it.id }) { a ->
                         val (lineName, lineCount) = lineSummary[a.id] ?: ("主线路" to 1)
                         ServerGridCard(
@@ -289,11 +283,6 @@ fun ServersPage(nav: NavController) {
                     ),
                     verticalArrangement = Arrangement.spacedBy(Sp.x10),
                 ) {
-                    if (!hasUhd) {
-                        item("uhd-login-row") {
-                            UhdLoginListCard(onClick = { nav.navigate(Route.AddUhdServer) })
-                        }
-                    }
                     items(accounts, key = { it.id }) { a ->
                         val (lineName, lineCount) = lineSummary[a.id] ?: ("主线路" to 1)
                         ServerCard(
@@ -454,84 +443,6 @@ fun ServersPage(nav: NavController) {
                 }, Modifier.weight(1f), BtnKind.Danger)
             }
         }
-    }
-}
-
-@Composable
-private fun UhdLoginListCard(onClick: () -> Unit) {
-    val c = Lp.colors
-    val interaction = remember { MutableInteractionSource() }
-    val shape = RoundedCornerShape(LpRadius.card)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .lpPressScale(interaction, pressedScale = 0.97f, pressedAlpha = 0.90f)
-            .lpGlass(shape = shape, alpha = 0.72f, border = true)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(horizontal = Sp.x16, vertical = Sp.x16),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        UhdBrandIcon(size = 40.dp, grayscale = true)
-        Spacer(Modifier.width(Sp.x12))
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = "UHD",
-                color = c.fg2,
-                style = Lp.type.body.copy(fontWeight = FontWeight.Medium),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(Sp.x2))
-            Text(
-                text = "未登录 · 点击登录",
-                color = c.fg3,
-                style = Lp.type.metaNum,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Spacer(Modifier.width(Sp.x12))
-        Icon(LpIcons.chevR, null, Modifier.size(16.dp), tint = c.fg3)
-    }
-}
-
-@Composable
-private fun UhdLoginGridCard(onClick: () -> Unit) {
-    val c = Lp.colors
-    val interaction = remember { MutableInteractionSource() }
-    val shape = RoundedCornerShape(LpRadius.card)
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .lpPressScale(interaction, pressedScale = 0.96f, pressedAlpha = 0.90f)
-            .lpGlass(shape = shape, alpha = 0.72f, border = true)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(Sp.x16),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            UhdBrandIcon(size = 40.dp, grayscale = true)
-            Icon(LpIcons.chevR, null, Modifier.size(16.dp), tint = c.fg3)
-        }
-        Spacer(Modifier.height(Sp.x12))
-        Text(
-            text = "UHD",
-            color = c.fg2,
-            style = Lp.type.body.copy(fontWeight = FontWeight.Medium),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Spacer(Modifier.height(Sp.x4))
-        Text(
-            text = "未登录 · 点击登录",
-            color = c.fg3,
-            style = Lp.type.metaNum,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
     }
 }
 
