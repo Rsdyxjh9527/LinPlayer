@@ -123,6 +123,7 @@ import xyz.linplayer.app.ui.components.UhdBrandIcon
 import xyz.linplayer.app.ui.components.lpClearGlass
 import xyz.linplayer.app.ui.components.lpHazeSource
 import xyz.linplayer.app.ui.components.lpMediaGlass
+import xyz.linplayer.app.ui.components.Dim3
 import xyz.linplayer.app.ui.components.pressable
 import xyz.linplayer.app.ui.components.rememberLpHazeState
 import xyz.linplayer.app.ui.components.uhdMarqueeBorder
@@ -1001,7 +1002,16 @@ private fun ViewsCoverRow(views: List<View>, app: AppState, nav: NavController) 
     val c = Lp.colors
     val cardShape = RoundedCornerShape(LpRadius.card)
     Column(Modifier.fillMaxWidth()) {
-        SectionTitle("媒体库")
+        SectionTitle("媒体库", trailing = {
+            Row(
+                Modifier.pressable(onClick = { nav.navigate(Route.Libraries) })
+                    .padding(horizontal = Sp.x8, vertical = Sp.x6),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Dim3("更多")
+                Icon(LpIcons.chevR, null, Modifier.size(15.dp), tint = c.fg3)
+            }
+        })
         LazyRow(
             Modifier.fillMaxWidth(),
             contentPadding = PaddingValues(horizontal = Sp.x16),

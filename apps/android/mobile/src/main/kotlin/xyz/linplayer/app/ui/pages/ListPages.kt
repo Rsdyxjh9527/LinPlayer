@@ -50,6 +50,7 @@ import xyz.linplayer.app.data.Item
 import xyz.linplayer.app.data.LocalApp
 import xyz.linplayer.app.data.Page
 import xyz.linplayer.app.data.ToastKind
+import xyz.linplayer.app.data.View
 import xyz.linplayer.app.data.arr
 import xyz.linplayer.app.data.block
 import xyz.linplayer.app.data.bool
@@ -74,6 +75,7 @@ import xyz.linplayer.app.ui.components.LpIconButton
 import xyz.linplayer.app.ui.components.LpPill
 import xyz.linplayer.app.ui.components.LpScaffold
 import xyz.linplayer.app.ui.components.MediaCard
+import xyz.linplayer.app.ui.components.NetImage
 import xyz.linplayer.app.ui.components.PrimaryButton
 import xyz.linplayer.app.ui.components.SectionTitle
 import xyz.linplayer.app.ui.components.Skeleton
@@ -885,6 +887,57 @@ private fun RestoreScanDialog(
                 PrimaryButton("扫描下一批", { onNextPage(nextOffset) }, Modifier.weight(1f))
             } else {
                 PrimaryButton("重新扫描", onRescan, Modifier.weight(1f), enabled = !scanning)
+            }
+        }
+    }
+}
+
+/** 全部媒体库合集：首页「媒体库 · 更多」进入，2 列横卡网格展示每个合集。 */
+@Composable
+fun LibrariesPage(nav: NavController) {
+    val app = LocalApp.current
+    val c = Lp.colors
+    var block by remember { mutableStateOf<Block<List<View>>>(Block.Loading) }
+    var reload by remember { mutableStateOf(0) }
+    LaunchedEffect(reload) {
+        block = app.block("emby.views").map { View.list(it) }
+    }
+    LpScaffold(title = "媒体库", onBack = { nav.popBackStack() }) { pad ->
+        BlockBox(block, { reload++ }) { views ->
+            if (views.isEmpty()) {
+                EmptyState("这个账号下没有媒体库", "在服务器上建一个库,或者换一台服务器试试。", LpIcons.folder)
+            } else {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(2),
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        start = Sp.x16, end = Sp.x16,
+                        top = pad.calculateTopPadding() + Sp.x8,
+                        bottom = pad.calculateBottomPadding() + Sp.x16,
+                    ),
+                    horizontalArrangement = Arrangement.spacedBy(Sp.x12),
+                    verticalArrangement = Arrangement.spacedBy(Sp.x16),
+                ) {
+                    items(views, key = { it.id }) { v ->
+                        Column(
+                            Modifier.pressable(onClick = { nav.navigate(Route.Library(v.id, v.name)) }),
+                        ) {
+                            NetImage(
+                                url = app.viewImageUrl(v, 360),
+                                desc = v.name,
+                                m = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
+                            )
+                            Spacer(Modifier.height(Sp.x6))
+                            Text(
+                                text = v.name,
+                                color = c.fg,
+                                style = Lp.type.body,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
             }
         }
     }

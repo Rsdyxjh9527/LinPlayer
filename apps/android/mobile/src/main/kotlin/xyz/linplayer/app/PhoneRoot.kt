@@ -323,6 +323,7 @@ private fun MainShell() {
                             lpScreen<Route.Aggregate> { xyz.linplayer.app.ui.plugin.Takeover("aggregate") { AggregatePage(nav) } }
                             lpScreen<Route.Servers> { xyz.linplayer.app.ui.plugin.Takeover("servers") { ServersPage(nav) } }
                             lpScreen<Route.Library> { xyz.linplayer.app.ui.plugin.Takeover("library") { LibraryPage(nav, it) } }
+                            lpScreen<Route.Libraries> { xyz.linplayer.app.ui.pages.LibrariesPage(nav) }
                             lpScreen<Route.Detail> { xyz.linplayer.app.ui.plugin.Takeover("detail") { DetailPage(nav, it) } }
                             lpScreen<Route.LocalDetail> { LocalPosterDetailPage(nav, it) }
                             lpScreen<Route.Search> { xyz.linplayer.app.ui.plugin.Takeover("search") { SearchPage(nav, it) } }

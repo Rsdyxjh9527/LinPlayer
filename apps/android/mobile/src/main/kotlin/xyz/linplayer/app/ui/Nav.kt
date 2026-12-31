@@ -17,6 +17,7 @@ object Route {
     @Serializable data object Servers         // 服务器管理(U1.9b)· Tab 2
 
     @Serializable data class Library(val viewId: String, val title: String)   // U1.4
+    @Serializable data object Libraries                                     // 全部媒体库合集
     @Serializable data class Detail(val itemId: String, val type: String)     // U1.5
     /** 本地 / 网盘专属独立影视详情页（不复用 Emby DetailPage）。 */
     @Serializable data class LocalDetail(val itemId: String, val type: String, val serverId: String = "")
