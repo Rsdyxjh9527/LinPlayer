@@ -127,6 +127,7 @@ fun AggregatePage(nav: NavController) {
                                 app.call("account.setActiveServer", args("server_id" to g.serverId))
                             }.onSuccess {
                                 app.refreshSession()
+                                app.toast("已切换到 ${g.serverName}", xyz.linplayer.app.data.ToastKind.Ok)
                                 reload++
                             }.onFailure { app.report(it) }
                         }
