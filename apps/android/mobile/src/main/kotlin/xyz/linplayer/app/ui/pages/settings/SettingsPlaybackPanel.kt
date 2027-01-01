@@ -79,9 +79,8 @@ internal fun PlayerPrefsPanel(
     var activeLineUrl by remember { mutableStateOf<String?>(null) }
     var activeLineEnabled by remember { mutableStateOf(false) }
     var prefetchThreads by remember { mutableStateOf(2.0) }
+    // 缓存上限的编辑入口在「数据与存储」页;这里只读回现值,pushPrefetch 时原样带上不冲掉
     var prefetchCacheBytes by remember { mutableStateOf(512L shl 20) }
-    var prefetchCacheUsed by remember { mutableStateOf(0L) }
-    var pickCacheLimit by remember { mutableStateOf(false) }
 
     // mpv.conf
     var mpvConf by remember { mutableStateOf<JsonObject?>(null) }
@@ -100,7 +99,6 @@ internal fun PlayerPrefsPanel(
             prefetchThreads = (o.long("threads") ?: 2L).toDouble()
             // cache_bytes:0 = 不限,是合法值,不能当「没读到」丢掉
             o.long("cache_bytes")?.let { prefetchCacheBytes = it }
-            prefetchCacheUsed = o.long("cache_used_bytes") ?: 0L
             prefetchLoaded = true
         }
         launch { mpvConf = runCatching { app.call("player.getMpvConf") }.getOrNull().obj() }
@@ -284,15 +282,6 @@ internal fun PlayerPrefsPanel(
                 sub = "支持 2~4，越界核心层会拒绝并回滚",
                 fmt = { it.toInt().toString() },
             )
-            InsetHairline()
-            SettingsRow(
-                label = "视频缓存上限",
-                sub = "当前占用 ${formatCacheBytes(prefetchCacheUsed)}，超出自动清理最旧的",
-                value = cacheLimitLabel(prefetchCacheBytes),
-                numericValue = true,
-                arrow = true,
-                onClick = { if (prefetchLoaded) pickCacheLimit = true },
-            )
         }
 
         GroupLabel("高级 · mpv 配置")
@@ -341,28 +330,6 @@ internal fun PlayerPrefsPanel(
             current = shortEngine,
             onDismiss = { pickEngine = false },
             onPick = { v -> UiPrefs.setEngine(ctx, if (v == "ExoPlayer") "exo" else "mpv") },
-        )
-    }
-    if (pickCacheLimit) {
-        OptionPickerSheet(
-            title = "视频缓存上限",
-            options = CACHE_LIMIT_OPTIONS.map { it.first },
-            current = cacheLimitLabel(prefetchCacheBytes),
-            onDismiss = { pickCacheLimit = false },
-            onPick = { label ->
-                val bytes = CACHE_LIMIT_OPTIONS.firstOrNull { it.first == label }?.second
-                    ?: return@OptionPickerSheet
-                val before = prefetchCacheBytes
-                prefetchCacheBytes = bytes
-                scope.launch {
-                    runCatching {
-                        pushPrefetch(
-                            prefetchServers, prefetchLines, prefetchThreads.toInt(),
-                            sendLines = prefetchLines.isNotEmpty(), newCacheBytes = bytes,
-                        )
-                    }.onFailure { prefetchCacheBytes = before; app.report(it) }
-                }
-            },
         )
     }
     if (pickHwdec) {
@@ -662,24 +629,3 @@ private fun ArnetLevelMobileRow(
     }
 }
 
-
-/** 视频缓存上限选项:标签 to 字节(0 = 不限)。512MB 是现状默认值。 */
-private val CACHE_LIMIT_OPTIONS: List<Pair<String, Long>> = listOf(
-    "512 MB" to (512L shl 20),
-    "1 GB" to (1L shl 30),
-    "2 GB" to (2L shl 30),
-    "5 GB" to (5L shl 30),
-    "10 GB" to (10L shl 30),
-    "20 GB" to (20L shl 30),
-    "不限" to 0L,
-)
-
-private fun cacheLimitLabel(bytes: Long): String =
-    CACHE_LIMIT_OPTIONS.firstOrNull { it.second == bytes }?.first ?: formatCacheBytes(bytes)
-
-private fun formatCacheBytes(bytes: Long): String = when {
-    bytes >= (1L shl 30) -> "%.1f GB".format(bytes / 1024.0 / 1024.0 / 1024.0)
-    bytes >= (1L shl 20) -> "%.0f MB".format(bytes / 1024.0 / 1024.0)
-    bytes > 0L -> "%.0f KB".format(bytes / 1024.0)
-    else -> "0 MB"
-}

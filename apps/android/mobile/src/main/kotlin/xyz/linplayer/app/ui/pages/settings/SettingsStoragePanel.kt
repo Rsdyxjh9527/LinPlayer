@@ -115,6 +115,12 @@ internal fun StorageAndBackupPanel() {
     var paths by remember { mutableStateOf<String?>(null) }
     var size by remember { mutableStateOf<String?>(null) }
 
+    // 视频缓存上限(预取落盘缓存;超出自动清理最旧的)
+    var cacheLimitLoaded by remember { mutableStateOf(false) }
+    var cacheLimitBytes by remember { mutableStateOf(512L shl 20) }
+    var cacheUsedBytes by remember { mutableStateOf(0L) }
+    var pickCacheLimit by remember { mutableStateOf(false) }
+
     var withAccounts by remember { mutableStateOf(true) }
     var withSettings by remember { mutableStateOf(true) }
     var backupNote by remember { mutableStateOf<String?>(null) }
@@ -129,6 +135,13 @@ internal fun StorageAndBackupPanel() {
         launch {
             size = runCatching { app.call("system.cacheSize") }.getOrNull().obj()
                 .long("bytes")?.let { "%.1f MB".format(it / 1024.0 / 1024.0) }
+        }
+        launch {
+            val o = runCatching { app.call("prefs.getPrefetchSettings") }.getOrNull().obj()
+            // cache_bytes:0 = 不限,是合法值,不能当「没读到」丢掉
+            o.long("cache_bytes")?.let { cacheLimitBytes = it }
+            cacheUsedBytes = o.long("cache_used_bytes") ?: 0L
+            cacheLimitLoaded = true
         }
     }
 
@@ -203,6 +216,15 @@ internal fun StorageAndBackupPanel() {
         GroupLabel("缓存")
         SettingsGroup(Modifier.padding(horizontal = Sp.x16)) {
             SettingsRow("缓存占用", value = size ?: "…", numericValue = true, arrow = false)
+            InsetHairline()
+            SettingsRow(
+                label = "视频缓存上限",
+                sub = "视频缓存当前占用 ${formatCacheBytes(cacheUsedBytes)}，超出自动清理最旧的",
+                value = cacheLimitLabel(cacheLimitBytes),
+                numericValue = true,
+                arrow = true,
+                onClick = { if (cacheLimitLoaded) pickCacheLimit = true },
+            )
             InsetHairline()
             SettingsRow("清理缓存", arrow = true) {
                 scope.launch {
@@ -293,6 +315,36 @@ internal fun StorageAndBackupPanel() {
             InsetHairline()
             SettingsRow("日志目录", sub = Logs.dirPath.ifEmpty { "未初始化" }, arrow = false)
         }
+    }
+
+    if (pickCacheLimit) {
+        OptionPickerSheet(
+            title = "视频缓存上限",
+            options = CACHE_LIMIT_OPTIONS.map { it.first },
+            current = cacheLimitLabel(cacheLimitBytes),
+            onDismiss = { pickCacheLimit = false },
+            onPick = { label ->
+                val bytes = CACHE_LIMIT_OPTIONS.firstOrNull { it.first == label }?.second
+                    ?: return@OptionPickerSheet
+                val before = cacheLimitBytes
+                cacheLimitBytes = bytes
+                scope.launch {
+                    // 只传 cache_bytes:核心层部分更新,预取开关/线程数保持原值
+                    runCatching {
+                        app.call(
+                            "prefs.setPrefetchSettings",
+                            JsonObject(
+                                mapOf(
+                                    "settings" to JsonObject(
+                                        mapOf("cache_bytes" to JsonPrimitive(bytes))
+                                    )
+                                )
+                            ),
+                        )
+                    }.onFailure { cacheLimitBytes = before; app.report(it) }
+                }
+            },
+        )
     }
 
     pendingImport?.let { pending ->
@@ -563,3 +615,24 @@ private fun BackupPreviewDialog(
     }
 }
 
+
+/** 视频缓存上限选项:标签 to 字节(0 = 不限)。512MB 是现状默认值。 */
+private val CACHE_LIMIT_OPTIONS: List<Pair<String, Long>> = listOf(
+    "512 MB" to (512L shl 20),
+    "1 GB" to (1L shl 30),
+    "2 GB" to (2L shl 30),
+    "5 GB" to (5L shl 30),
+    "10 GB" to (10L shl 30),
+    "20 GB" to (20L shl 30),
+    "不限" to 0L,
+)
+
+private fun cacheLimitLabel(bytes: Long): String =
+    CACHE_LIMIT_OPTIONS.firstOrNull { it.second == bytes }?.first ?: formatCacheBytes(bytes)
+
+private fun formatCacheBytes(bytes: Long): String = when {
+    bytes >= (1L shl 30) -> "%.1f GB".format(bytes / 1024.0 / 1024.0 / 1024.0)
+    bytes >= (1L shl 20) -> "%.0f MB".format(bytes / 1024.0 / 1024.0)
+    bytes > 0L -> "%.0f KB".format(bytes / 1024.0)
+    else -> "0 MB"
+}
