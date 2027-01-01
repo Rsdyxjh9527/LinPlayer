@@ -162,10 +162,10 @@ internal fun QualityPickerDialog(
             ) {
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max = 360.dp)) {
                     items(options, key = { it.id }) { o ->
-                        // 每项只显示画质和文件大小
-                        val sub = fmtSize(o.sizeBytes)
+                        // 每项只显示画质和文件大小,大小跟在画质后面同一行
+                        val size = fmtSize(o.sizeBytes)
                         OptRow(
-                            label = o.quality,
+                            label = if (size != null) "${o.quality}  $size" else o.quality,
                             onClick = {
                                 onClose()
                                 if (!o.current) {
@@ -174,7 +174,6 @@ internal fun QualityPickerDialog(
                                     onSwitch(o.id)
                                 }
                             },
-                            sub = sub,
                             selected = o.current,
                             badge = if (o.current) "当前" else null,
                         )
