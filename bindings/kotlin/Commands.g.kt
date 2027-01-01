@@ -406,6 +406,7 @@ object LinPlayerCommandNames {
         "localmedia.applyMatch",
         "localmedia.reportMediaInfo",
         "localmedia.refreshRules",
+        "localmedia.setRating",
         "clouddrive.listDrivers",
         "clouddrive.startQR",
         "clouddrive.pollQR",
@@ -1191,7 +1192,7 @@ suspend fun LinPlayerCommands.mihomoStatus(args: Map<String, Any?>? = null): Jso
 suspend fun LinPlayerCommands.mihomoLogs(args: Map<String, Any?>? = null): JsonElement =
     call("mihomo.logs", args)
 
-// ---- 本地与网盘刮削 · localmedia.* (13 条) ----
+// ---- 本地与网盘刮削 · localmedia.* (14 条) ----
 suspend fun LinPlayerCommands.localmediaGetSettings(args: Map<String, Any?>? = null): JsonElement =
     call("localmedia.getSettings", args)
 suspend fun LinPlayerCommands.localmediaSetSettings(args: Map<String, Any?>? = null): JsonElement =
@@ -1218,6 +1219,8 @@ suspend fun LinPlayerCommands.localmediaReportMediaInfo(args: Map<String, Any?>?
     call("localmedia.reportMediaInfo", args)
 suspend fun LinPlayerCommands.localmediaRefreshRules(args: Map<String, Any?>? = null): JsonElement =
     call("localmedia.refreshRules", args)
+suspend fun LinPlayerCommands.localmediaSetRating(args: Map<String, Any?>? = null): JsonElement =
+    call("localmedia.setRating", args)
 
 // ---- 网盘接入 · clouddrive.* (11 条) ----
 suspend fun LinPlayerCommands.clouddriveListDrivers(args: Map<String, Any?>? = null): JsonElement =

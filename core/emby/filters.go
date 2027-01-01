@@ -19,6 +19,10 @@ type Filters struct {
 	Years           []int64  `json:"years"`
 	Studios         []string `json:"studios"`
 	OfficialRatings []string `json:"official_ratings"`
+	// 本地番号库分面（localmedia 后端填充，Emby 留空）：分类文件夹、演员。
+	// 按出现频次降序，UI 直接顺序画 chips。
+	Categories []string `json:"categories,omitempty"`
+	People     []string `json:"people,omitempty"`
 }
 
 type filterCacheEntry struct {

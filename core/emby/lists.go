@@ -140,6 +140,10 @@ type ItemQuery struct {
 	Types []string `json:"types"`
 	// Locations 制片地区,搜索页地区筛选(中英文别名一起传,任一命中)
 	Locations []string `json:"locations"`
+	// Categories / People 本地番号库筛选(分类文件夹 / 演员名),localmedia
+	// 后端消费;真 Emby 不发这两个参数,UI 只在本地库传。
+	Categories []string `json:"categories,omitempty"`
+	People     []string `json:"people,omitempty"`
 }
 
 func (q *ItemQuery) needsLocalFilter() bool {

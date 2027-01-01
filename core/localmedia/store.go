@@ -122,6 +122,8 @@ type MovieItem struct {
 	Year          int            `json:"year,omitempty"`
 	PremiereDate  string         `json:"premiere_date,omitempty"`
 	Rating        float64        `json:"rating,omitempty"`
+	// ManualRating 评分是用户在软件里手改的：重刮/服务器补缺都不得覆盖。
+	ManualRating  bool           `json:"manual_rating,omitempty"`
 	RuntimeSecs   float64        `json:"runtime_secs,omitempty"`
 	Genres        []string       `json:"genres,omitempty"`
 	Tags          []string       `json:"tags,omitempty"`
@@ -149,6 +151,7 @@ type SeriesItem struct {
 	PremiereDate  string              `json:"premiere_date,omitempty"`
 	Status        string              `json:"status,omitempty"`
 	Rating        float64             `json:"rating,omitempty"`
+	ManualRating  bool                `json:"manual_rating,omitempty"`
 	RuntimeSecs   float64             `json:"runtime_secs,omitempty"`
 	Genres        []string            `json:"genres,omitempty"`
 	Tags          []string            `json:"tags,omitempty"`
@@ -323,8 +326,9 @@ func buildInvertedIndex(idx *MediaIndex) *invertedSearchIndex {
 	}
 	for id, m := range idx.Movies {
 		var parts []string
-		parts = append(parts, m.Title, m.OriginalTitle, strconv.Itoa(m.Year))
+		parts = append(parts, m.Title, m.OriginalTitle, strconv.Itoa(m.Year), m.Code, m.Category)
 		parts = append(parts, m.Genres...)
+		parts = append(parts, m.Tags...)
 		for _, p := range m.People {
 			parts = append(parts, p.Name)
 		}

@@ -477,7 +477,7 @@
 | [x] | `mihomo.status` | **新增** | `—` | `{running, version, controller, home_dir}` | ✅ |
 | [x] | `mihomo.logs` | **新增** | `—` | `{lines}` | ✅ |
 
-### 本地与网盘刮削 · `localmedia.*` — 13 条
+### 本地与网盘刮削 · `localmedia.*` — 14 条
 
 | 移植 | 新命令名 | 现有名 | 参数 | 返回 | 安卓已注册 |
 |:--:|---|---|---|---|:--:|
@@ -494,6 +494,7 @@
 | [x] | `localmedia.applyMatch` | **新增** | `server_id, target_id, file_ids?, media_type, tmdb_id, season?, episode?` | `{ok, new_item_id}` | ✅ |
 | [x] | `localmedia.reportMediaInfo` | **新增** | `server_id, item_id, file_id, duration_secs, video_width?, video_height?, video_codec?, video_range?, bitrate?, container?, audio_tracks?, sub_tracks?` | `{updated}` | ✅ |
 | [x] | `localmedia.refreshRules` | **新增** | `—` | `{version, updated}` | ✅ |
+| [x] | `localmedia.setRating` | **新增** | `server_id, item_id, rating` | `{ok, rating, manual_rating}` | ✅ |
 
 ### 网盘接入 · `clouddrive.*` — 11 条
 

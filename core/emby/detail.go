@@ -102,6 +102,13 @@ type ItemDetail struct {
 	NextUpLabel  string `json:"next_up_label,omitempty"`
 	TMDBID       *int64 `json:"tmdb_id,omitempty"`
 	IMDBID       string `json:"imdb_id,omitempty"`
+
+	// 本地番号库字段（localmedia 后端填充，Emby 留空）：番号、分类文件夹、
+	// 发行日期（YYYY-MM-DD）、评分是否为用户手改。
+	Code         string `json:"code,omitempty"`
+	Category     string `json:"category,omitempty"`
+	PremiereDate string `json:"premiere_date,omitempty"`
+	ManualRating bool   `json:"manual_rating,omitempty"`
 }
 
 // bgmFromProviders 从 Emby 的 ProviderIds 里抠 Bangumi 条目号。

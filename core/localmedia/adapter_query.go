@@ -47,6 +47,10 @@ func buildItemDetailLocked(idx *MediaIndex, itemID string, withChildren bool) *e
 			BackdropURL:   m.BackdropURL,
 			TMDBID:        int64PtrIfPos(m.TMDBID),
 			IMDBID:        m.IMDBID,
+			Code:          m.Code,
+			Category:      m.Category,
+			PremiereDate:  m.PremiereDate,
+			ManualRating:  m.ManualRating,
 		}
 		if len(m.Versions) > 0 {
 			d.FileName = strPtrIfNonEmpty(m.Versions[0].FileName)
@@ -81,6 +85,8 @@ func buildItemDetailLocked(idx *MediaIndex, itemID string, withChildren bool) *e
 			BackdropURL:   ser.BackdropURL,
 			TMDBID:        int64PtrIfPos(ser.TMDBID),
 			IMDBID:        ser.IMDBID,
+			PremiereDate:  ser.PremiereDate,
+			ManualRating:  ser.ManualRating,
 		}
 		if ep, _ := nextUpEpisodeForSeries(idx, ser); ep != nil {
 			d.NextUpItemID = ep.ID

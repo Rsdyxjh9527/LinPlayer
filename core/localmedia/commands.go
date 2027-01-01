@@ -11,7 +11,7 @@ import (
 	"linplayer/core/emby"
 )
 
-// RegisterCommands 注册全部 13 条 localmedia.* Bus 命令，并登记 LocalFS 与 local emby.Backend。
+// RegisterCommands 注册全部 14 条 localmedia.* Bus 命令，并登记 LocalFS 与 local emby.Backend。
 func RegisterCommands() {
 	RegisterFS(NewLocalFS())
 	emby.RegisterBackend("local", DefaultAdapter())
@@ -29,6 +29,26 @@ func RegisterCommands() {
 	bus.Register("localmedia.applyMatch", cmdApplyMatch)
 	bus.Register("localmedia.reportMediaInfo", cmdReportMediaInfo)
 	bus.Register("localmedia.refreshRules", cmdRefreshRules)
+	bus.Register("localmedia.setRating", cmdSetRating)
+}
+
+func cmdSetRating(_ context.Context, _ int64, a map[string]any) (any, error) {
+	sid, _ := argStr(a, "server_id")
+	itemID, _ := argStr(a, "item_id")
+	rating, ok := a["rating"].(float64)
+	if !ok {
+		if n, ok2 := argInt(a, "rating"); ok2 {
+			rating, ok = float64(n), true
+		}
+	}
+	if !ok {
+		return nil, bus.NewErr(bus.EInvalid, "缺少 rating")
+	}
+	saved, manual, err := SetRating(DefaultStore(), sid, itemID, rating)
+	if err != nil {
+		return nil, bus.NewErr(bus.EInvalid, "%s", err.Error())
+	}
+	return map[string]any{"ok": true, "rating": saved, "manual_rating": manual}, nil
 }
 
 type settingsResponse struct {

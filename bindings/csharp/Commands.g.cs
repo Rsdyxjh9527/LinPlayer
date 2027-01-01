@@ -416,6 +416,7 @@ public static class LinPlayerCommandNames
         "localmedia.applyMatch",
         "localmedia.reportMediaInfo",
         "localmedia.refreshRules",
+        "localmedia.setRating",
         "clouddrive.listDrivers",
         "clouddrive.startQR",
         "clouddrive.pollQR",
@@ -1203,7 +1204,7 @@ public static class LinPlayerCommandsExtensions
     public static Task<JsonElement> MihomoLogs(this ILinPlayerCommands c, object? args = null, CancellationToken ct = default)
         => c.CallAsync("mihomo.logs", args, ct);
 
-    // ---- 本地与网盘刮削 · localmedia.* (13 条) ----
+    // ---- 本地与网盘刮削 · localmedia.* (14 条) ----
     public static Task<JsonElement> LocalmediaGetSettings(this ILinPlayerCommands c, object? args = null, CancellationToken ct = default)
         => c.CallAsync("localmedia.getSettings", args, ct);
     public static Task<JsonElement> LocalmediaSetSettings(this ILinPlayerCommands c, object? args = null, CancellationToken ct = default)
@@ -1230,6 +1231,8 @@ public static class LinPlayerCommandsExtensions
         => c.CallAsync("localmedia.reportMediaInfo", args, ct);
     public static Task<JsonElement> LocalmediaRefreshRules(this ILinPlayerCommands c, object? args = null, CancellationToken ct = default)
         => c.CallAsync("localmedia.refreshRules", args, ct);
+    public static Task<JsonElement> LocalmediaSetRating(this ILinPlayerCommands c, object? args = null, CancellationToken ct = default)
+        => c.CallAsync("localmedia.setRating", args, ct);
 
     // ---- 网盘接入 · clouddrive.* (11 条) ----
     public static Task<JsonElement> ClouddriveListDrivers(this ILinPlayerCommands c, object? args = null, CancellationToken ct = default)

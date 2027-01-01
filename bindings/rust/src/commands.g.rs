@@ -386,6 +386,7 @@ pub const ALL_COMMANDS: &[&str] = &[
     "localmedia.applyMatch",
     "localmedia.reportMediaInfo",
     "localmedia.refreshRules",
+    "localmedia.setRating",
     "clouddrive.listDrivers",
     "clouddrive.startQR",
     "clouddrive.pollQR",
@@ -1544,7 +1545,7 @@ pub trait LinPlayerCommands {
         self.call("mihomo.logs", args)
     }
 
-    // ---- 本地与网盘刮削 · localmedia.* (13 条) ----
+    // ---- 本地与网盘刮削 · localmedia.* (14 条) ----
     fn localmedia_get_settings(&self, args: Value) -> Result<Value, Self::Error> {
         self.call("localmedia.getSettings", args)
     }
@@ -1583,6 +1584,9 @@ pub trait LinPlayerCommands {
     }
     fn localmedia_refresh_rules(&self, args: Value) -> Result<Value, Self::Error> {
         self.call("localmedia.refreshRules", args)
+    }
+    fn localmedia_set_rating(&self, args: Value) -> Result<Value, Self::Error> {
+        self.call("localmedia.setRating", args)
     }
 
     // ---- 网盘接入 · clouddrive.* (11 条) ----

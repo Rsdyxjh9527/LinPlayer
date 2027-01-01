@@ -41,6 +41,10 @@ func movieToEmbyItem(idx *MediaIndex, m *MovieItem) emby.Item {
 		Studios:     toEmbyStudios(m.Studios),
 		PosterURL:   m.PosterURL,
 		BackdropURL: m.BackdropURL,
+		Code:        m.Code,
+		Category:    m.Category,
+		People:      actorNames(m.People),
+		ManualRating: m.ManualRating,
 	}
 	if len(m.Versions) > 0 {
 		applyBindingMetaToItem(&it, &m.Versions[0])
@@ -90,6 +94,8 @@ func seriesToEmbyItem(idx *MediaIndex, ser *SeriesItem) emby.Item {
 		Studios:           toEmbyStudios(ser.Studios),
 		PosterURL:         ser.PosterURL,
 		BackdropURL:       ser.BackdropURL,
+		People:            actorNames(ser.People),
+		ManualRating:      ser.ManualRating,
 	}
 	if bestBinding != nil {
 		applyBindingMetaToItem(&it, bestBinding)
@@ -466,6 +472,12 @@ func filterItems(items []emby.Item, q *emby.ItemQuery) []emby.Item {
 		if len(q.StudioIds) > 0 && !studioMatchesID(it.Studios, q.StudioIds) {
 			continue
 		}
+		if len(q.Categories) > 0 && !containsAnyFold([]string{it.Category}, q.Categories) {
+			continue
+		}
+		if len(q.People) > 0 && !containsAnyFold(it.People, q.People) {
+			continue
+		}
 		if len(q.Years) > 0 {
 			if it.Year == nil || !containsInt64(q.Years, *it.Year) {
 				continue
@@ -537,6 +549,19 @@ func toEmbyPeople(in []PersonCredit) []emby.Person {
 			HasPrimary: p.ImageURL != "",
 			ImageURL:   p.ImageURL,
 		})
+	}
+	return out
+}
+
+// actorNames 演员名列表（导演不算，筛选与卡片展示用）；无演员返回 nil，
+// JSON omitempty 不占位。Type 为空的旧数据按演员算。
+func actorNames(people []PersonCredit) []string {
+	var out []string
+	for _, p := range people {
+		if p.Name == "" || strings.EqualFold(p.Type, "Director") {
+			continue
+		}
+		out = append(out, p.Name)
 	}
 	return out
 }

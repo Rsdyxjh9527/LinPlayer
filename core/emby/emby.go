@@ -85,6 +85,13 @@ type Item struct {
 	PosterURL   string `json:"poster_url,omitempty"`
 	BackdropURL string `json:"backdrop_url,omitempty"`
 	LogoURL     string `json:"logo_url,omitempty"`
+
+	// 本地番号库字段（localmedia 后端填充，Emby 留空）：番号、分类文件夹、
+	// 演员名（筛选与卡片展示）、评分是否为用户手改。
+	Code         string   `json:"code,omitempty"`
+	Category     string   `json:"category,omitempty"`
+	People       []string `json:"people,omitempty"`
+	ManualRating bool     `json:"manual_rating,omitempty"`
 }
 
 // Named 一个有 id 的名字(工作室、类型条目……)。

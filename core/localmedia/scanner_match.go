@@ -497,6 +497,10 @@ func (m *ScanManager) ApplyManualMatch(
 		if existing := idx.Movies[newItemID]; existing != nil {
 			movie.Versions = existing.Versions
 			movie.AddedAt = existing.AddedAt
+			if existing.ManualRating {
+				movie.Rating = existing.Rating
+				movie.ManualRating = true
+			}
 		} else {
 			movie.AddedAt = now
 		}
@@ -515,6 +519,10 @@ func (m *ScanManager) ApplyManualMatch(
 		if existing := idx.Series[newItemID]; existing != nil {
 			series.Seasons = existing.Seasons
 			series.AddedAt = existing.AddedAt
+			if existing.ManualRating {
+				series.Rating = existing.Rating
+				series.ManualRating = true
+			}
 		} else {
 			series.AddedAt = now
 		}

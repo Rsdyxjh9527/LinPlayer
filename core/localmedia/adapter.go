@@ -325,13 +325,16 @@ func (a *Adapter) RandomPicks(_ context.Context, s *emby.Session, limit int) ([]
 	return pool, nil
 }
 
-// FiltersOf 返回当前视图可用的筛选分面（类型 / 年份 / 标签 / 工作室）。
+// FiltersOf 返回当前视图可用的筛选分面（类型 / 年份 / 标签 / 工作室 /
+// 分类文件夹 / 演员）。分类与演员按出现频次降序，chips 先露常用的。
 func (a *Adapter) FiltersOf(_ context.Context, s *emby.Session, parentID string) (*emby.Filters, error) {
 	page, _ := a.Items(context.Background(), s, parentID, nil)
 	gSet := map[string]bool{}
 	tSet := map[string]bool{}
 	ySet := map[int64]bool{}
 	sSet := map[string]bool{}
+	catCount := map[string]int{}
+	peopleCount := map[string]int{}
 	for _, it := range page.Items {
 		for _, g := range it.Genres {
 			if g != "" {
@@ -351,6 +354,14 @@ func (a *Adapter) FiltersOf(_ context.Context, s *emby.Session, parentID string)
 				sSet[st.Name] = true
 			}
 		}
+		if it.Category != "" {
+			catCount[it.Category]++
+		}
+		for _, p := range it.People {
+			if p != "" {
+				peopleCount[p]++
+			}
+		}
 	}
 	out := &emby.Filters{
 		Genres:          sortedKeys(gSet),
@@ -358,8 +369,28 @@ func (a *Adapter) FiltersOf(_ context.Context, s *emby.Session, parentID string)
 		Years:           sortedInt64Desc(ySet),
 		Studios:         sortedKeys(sSet),
 		OfficialRatings: []string{},
+		Categories:      sortedByCountDesc(catCount),
+		People:          sortedByCountDesc(peopleCount),
 	}
 	return out, nil
+}
+
+// sortedByCountDesc 频次降序、同频次名称升序；空返回 nil（omitempty）。
+func sortedByCountDesc(counts map[string]int) []string {
+	if len(counts) == 0 {
+		return nil
+	}
+	out := make([]string, 0, len(counts))
+	for k := range counts {
+		out = append(out, k)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if counts[out[i]] != counts[out[j]] {
+			return counts[out[i]] > counts[out[j]]
+		}
+		return out[i] < out[j]
+	})
+	return out
 }
 
 // CountsOf 返回全库数量统计。
