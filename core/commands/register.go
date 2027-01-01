@@ -14,6 +14,8 @@
 package commands
 
 import (
+	"net/http"
+
 	"linplayer/core/account"
 	"linplayer/core/aggregate"
 	"linplayer/core/clouddrive"
@@ -65,4 +67,17 @@ func RegisterAll(version string) {
 	libraryops.RegisterCommands()
 	registerCloudMediaBridges()
 	registerLocalImageRoots()
+	registerJavImageOrigins()
+}
+
+// registerJavImageOrigins 登记番号刮削封面图源进图片通道白名单。
+// ★ 不登记就是「数据有、图没有」：海报墙条目都在，封面全空白。
+// JavBus 封面防盗链必须带站内 Referer；getav 封面在 static.worldstatic.com。
+func registerJavImageOrigins() {
+	account.AllowImageOrigin("https://www.javbus.com", http.Header{
+		"Referer": {"https://www.javbus.com/"},
+	})
+	account.AllowImageOrigin("https://static.worldstatic.com", http.Header{})
+	account.AllowImageOrigin("https://getav.co", http.Header{})
+	account.AllowImageOrigin("https://getav.net", http.Header{})
 }

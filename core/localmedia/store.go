@@ -110,6 +110,10 @@ type MediaIndex struct {
 type MovieItem struct {
 	ID            string         `json:"id"`
 	TMDBID        int64          `json:"tmdb_id"`
+	// Code 番号（软件内番号刮削条目，ID 为 jav:<番号>）；Category 分类
+	// 文件夹名（扫描根下一级，如演员文件夹/精品4K/其他）。
+	Code          string         `json:"code,omitempty"`
+	Category      string         `json:"category,omitempty"`
 	IMDBID        string         `json:"imdb_id,omitempty"`
 	Title         string         `json:"title"`
 	OriginalTitle string         `json:"original_title,omitempty"`

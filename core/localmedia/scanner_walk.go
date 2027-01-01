@@ -211,6 +211,11 @@ func isUnchangedAndMatched(idx *MediaIndex, fileID, fp string) bool {
 	if !ok || strings.HasPrefix(itemID, "unmatched:") {
 		return false
 	}
+	// 番号裸条目（抓取失败只有标题）不算已识别，下轮扫描重试补元数据；
+	// 抓取器有负缓存，不会每轮真打源站。
+	if isJavItemID(itemID) && !javMetaComplete(idx.Movies[itemID]) {
+		return false
+	}
 	b := findBindingForReport(idx, itemID, fileID)
 	return b != nil && b.Fingerprint == fp
 }

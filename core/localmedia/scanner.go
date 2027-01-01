@@ -29,9 +29,12 @@ type ScanStatus struct {
 
 // ScanManager 管理各源的增量扫描任务、取消控制与进度推送。
 type ScanManager struct {
-	Store            *Store
-	TMDB             *TMDBClient
-	AI               *AIRecognizer
+	Store *Store
+	TMDB  *TMDBClient
+	AI    *AIRecognizer
+	// Jav 番号元数据抓取器（115 源带番号文件走本地刮削分支）；nil 时懒初始化。
+	Jav              *JavProvider
+	javMu            sync.Mutex
 	Rules            *CompiledRules
 	EmitEvent        func(name string, data any, mergeKey string)
 	ProgressThrottle time.Duration
@@ -405,6 +408,55 @@ func (m *ScanManager) runScan(ctx context.Context, serverID string, full bool) e
 				}
 				if len(toRecognize) == 0 {
 					continue
+				}
+
+				// 番号分支：115 源里文件名带番号的本地刮削入库，不走 TMDB；
+				// 提不到番号的仍走原有聚类/TMDB，最终进 Unmatched。
+				if fs.Kind() == "115" {
+					var javFiles, rest []discoveredVideo
+					for _, dv := range toRecognize {
+						if extractJavCode(dv.Node.Name) != "" {
+							javFiles = append(javFiles, dv)
+						} else {
+							rest = append(rest, dv)
+						}
+					}
+					if len(javFiles) > 0 {
+						m.setStatus(serverID, func(s *ScanStatus) {
+							s.Phase = "matching"
+							s.IndexUpdated = false
+						}, true, false)
+						okCount, javErr := m.processJavBatch(scanCtx, serverID, javFiles, func(code string) {
+							m.setStatus(serverID, func(s *ScanStatus) {
+								s.CurrentName = code
+								s.IndexUpdated = false
+							}, true, false)
+						})
+						recordScanErr(javErr)
+						_ = m.Store.SaveIndex(serverID, idx)
+						var uCount int
+						m.Store.WithReadIndex(serverID, func(cur *MediaIndex) {
+							uCount = len(cur.Unmatched)
+						})
+						progressMu.Lock()
+						processed += len(javFiles)
+						matchedCount += okCount
+						p, mc, errMsg := processed, matchedCount, scanErrMsg
+						progressMu.Unlock()
+						m.setStatus(serverID, func(s *ScanStatus) {
+							s.ScannedFiles = p
+							s.Matched = mc
+							s.Unmatched = uCount
+							if errMsg != "" {
+								s.Error = errMsg
+							}
+							s.IndexUpdated = okCount > 0
+						}, true, okCount > 0)
+						toRecognize = rest
+						if len(toRecognize) == 0 {
+							continue
+						}
+					}
 				}
 
 				// 本批即时聚类 + 可选 AI + TMDB 匹配 + 实时原子落盘
