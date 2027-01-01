@@ -17,6 +17,7 @@ import (
 
 	"linplayer/core/bus"
 	"linplayer/core/config"
+	"linplayer/core/net/prefetch"
 	"linplayer/core/system"
 )
 
@@ -39,12 +40,14 @@ type PrefetchLineItem struct {
 // PrefetchSettings 多线程加载(预取代理)的设置。
 type PrefetchSettings struct {
 	// Servers 按账号主键开(兼容旧字段)。
-	Servers    []string           `json:"servers"`
+	Servers []string `json:"servers"`
 	// Lines 按线路 URL 开启多线程预取（默认空，不默认全开）。
 	Lines      []string           `json:"lines"`
 	AllLines   []PrefetchLineItem `json:"all_lines"`
 	Threads    int                `json:"threads"`
 	CacheBytes int64              `json:"cache_bytes"`
+	// CacheUsedBytes 当前视频缓存目录占用,设置页与上限一起显示。
+	CacheUsedBytes int64 `json:"cache_used_bytes"`
 }
 
 // RegisterCommands 由 lp_init 调用。version 是发行版本号(更新设置要用)。
@@ -222,6 +225,7 @@ func RegisterCommands(version string) {
 		return PrefetchSettings{
 			Servers: p.PrefetchServers, Lines: p.PrefetchLines, AllLines: allLines,
 			Threads: p.PrefetchThreads, CacheBytes: p.PrefetchCacheBytes,
+			CacheUsedBytes: prefetch.CacheUsage(),
 		}, nil
 	})
 	bus.Register("prefs.setPrefetchSettings", func(ctx context.Context, seq int64, a map[string]any) (any, error) {
@@ -237,9 +241,10 @@ func RegisterCommands(version string) {
 		}
 		// ★ 上下限都得拒:上限静默夹紧的话,用户设 8GB 实际只生效 4GB,毫无反馈。
 		cache := int64Arg(s, "cache_bytes", p.PrefetchCacheBytes)
-		if cache < config.PrefetchCacheMin || cache > config.PrefetchCacheMax {
+		if cache != config.PrefetchCacheUnlimited &&
+			(cache < config.PrefetchCacheMin || cache > config.PrefetchCacheMax) {
 			return nil, bus.NewErr(bus.EInvalid,
-				"缓存上限只支持 64MB~4GB(落盘环形缓存,决定磁盘占用),实得 %d 字节", cache)
+				"缓存上限只支持 64MB~20GB 或不限(0),实得 %d 字节", cache)
 		}
 
 		// ★ 只留**真实存在**的账号/线路
@@ -281,7 +286,12 @@ func RegisterCommands(version string) {
 		}
 		p.PrefetchThreads = threads
 		p.PrefetchCacheBytes = cache
-		return p, save(c, p)
+		if err := save(c, p); err != nil {
+			return nil, err
+		}
+		// 上限调小后立刻按新上限清理最旧的,不等下次播放。
+		prefetch.TrimToLimit(cache)
+		return p, nil
 	})
 
 	// ---- 首页栏目(按服务器)----

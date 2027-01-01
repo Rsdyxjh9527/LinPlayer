@@ -35,7 +35,10 @@ const (
 	// 活跃连接数,所以只敢给 32MB;现在是落盘环形缓存,内存只留传输中的那几段,
 	// 这个值变成**磁盘占用上限**,GB 级才有意义。
 	PrefetchCacheMin int64 = 64 * 1024 * 1024
-	PrefetchCacheMax int64 = 4 * 1024 * 1024 * 1024
+	PrefetchCacheMax int64 = 20 * 1024 * 1024 * 1024
+	// PrefetchCacheUnlimited 是「不限」的哨兵值:环形槽位覆盖整片,
+	// 自动清理也不删。设置页选项 1/2/5/10/20GB/不限与此对应。
+	PrefetchCacheUnlimited int64 = 0
 
 	// PreloadHeadMBMax 预热头部量上限(MB)。0 = 只热尾部索引;
 	// 上限 512,再大就不是「预热」是「下载」了。
@@ -105,7 +108,7 @@ type Prefs struct {
 	CFPinnedLines map[string]string `json:"cf_pinned_lines,omitempty"`
 	// 预取并发线程数。引擎内部 clamp(2,4),这里存原值。默认 3。
 	PrefetchThreads int `json:"prefetch_threads"`
-	// 读前缓冲上限(字节)。默认 512MB。
+	// 视频缓存上限(字节)。默认 512MB;0 = 不限(见 PrefetchCacheUnlimited)。
 	//
 	// ★ 旧配置里存的是 1GB(那时它被误当成下限用)。引擎会把超限值钳回,
 	// 但**读出来给设置页时也要钳** —— 否则设置页拿到超限值、一保存就被核层拒。
@@ -787,7 +790,10 @@ func (p Prefs) Clamped() Prefs {
 	if p.PrefetchThreads > 4 {
 		p.PrefetchThreads = 4
 	}
-	if p.PrefetchCacheBytes < PrefetchCacheMin {
+	if p.PrefetchCacheBytes < 0 {
+		p.PrefetchCacheBytes = PrefetchCacheMin
+	}
+	if p.PrefetchCacheBytes > 0 && p.PrefetchCacheBytes < PrefetchCacheMin {
 		p.PrefetchCacheBytes = PrefetchCacheMin
 	}
 	if p.PrefetchCacheBytes > PrefetchCacheMax {

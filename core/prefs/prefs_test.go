@@ -72,7 +72,7 @@ func setup(t *testing.T) {
 
 // ★★ 这一层最贵的一条:**写的时候拒,不要悄悄钳**。
 //
-// 悄悄钳的表现是「用户设了 8 线程 / 8GB,界面显示成功,实际生效 4 线程 / 4GB」——
+// 悄悄钳的表现是「用户设了 8 线程 / 32GB,界面显示成功,实际生效 4 线程 / 20GB」——
 // 毫无反馈,而且他下次还会再设一遍。
 func TestSetters拒绝越界而不是悄悄钳(t *testing.T) {
 	setup(t)
@@ -86,8 +86,8 @@ func TestSetters拒绝越界而不是悄悄钳(t *testing.T) {
 			map[string]any{"settings": map[string]any{"threads": float64(8), "cache_bytes": float64(config.PrefetchCacheMin)}}},
 		{"线程数 1", 102, "prefs.setPrefetchSettings",
 			map[string]any{"settings": map[string]any{"threads": float64(1), "cache_bytes": float64(config.PrefetchCacheMin)}}},
-		{"缓存 8GB", 103, "prefs.setPrefetchSettings",
-			map[string]any{"settings": map[string]any{"threads": float64(3), "cache_bytes": float64(8 << 30)}}},
+		{"缓存 32GB", 103, "prefs.setPrefetchSettings",
+			map[string]any{"settings": map[string]any{"threads": float64(3), "cache_bytes": float64(32 << 30)}}},
 		{"缓存 1MB", 104, "prefs.setPrefetchSettings",
 			map[string]any{"settings": map[string]any{"threads": float64(3), "cache_bytes": float64(1 << 20)}}},
 		{"预热 9999MB", 105, "prefs.setPreloadSettings",

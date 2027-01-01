@@ -347,7 +347,11 @@ func startPrefetch(ctx context.Context, s *emby.Session, target *emby.PlaybackTa
 	case warmHit:
 		bus.Logf("info", "复用预热好的本地代理(缓存已就位)")
 	case on:
-		bus.Logf("info", "多线程加载已开(%d 线程,缓存上限 %d MB)", p.PrefetchThreads, p.PrefetchCacheBytes>>20)
+		if p.PrefetchCacheBytes <= 0 {
+			bus.Logf("info", "多线程加载已开(%d 线程,缓存上限 不限)", p.PrefetchThreads)
+		} else {
+			bus.Logf("info", "多线程加载已开(%d 线程,缓存上限 %d MB)", p.PrefetchThreads, p.PrefetchCacheBytes>>20)
+		}
 	default:
 		bus.Logf("info", "本地代理旁路模式(不超前拉,只把读过的字节落盘给缩略图用)")
 	}

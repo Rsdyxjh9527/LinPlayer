@@ -19,6 +19,7 @@ import (
 	"linplayer/core/clouddrive"
 	"linplayer/core/cloudsync"
 	"linplayer/core/companion"
+	"linplayer/core/config"
 	"linplayer/core/datasource"
 	"linplayer/core/download"
 	"linplayer/core/emby"
@@ -26,6 +27,7 @@ import (
 	"linplayer/core/libraryops"
 	"linplayer/core/localmedia"
 	"linplayer/core/mihomo"
+	"linplayer/core/net/prefetch"
 	"linplayer/core/player"
 	"linplayer/core/plugin"
 	"linplayer/core/prefs"
@@ -65,4 +67,6 @@ func RegisterAll(version string) {
 	libraryops.RegisterCommands()
 	registerCloudMediaBridges()
 	registerLocalImageRoots()
+	// 核心启动时按用户设的视频缓存上限清理残留(进程被杀留下的 .part)。
+	go prefetch.TrimToLimit(config.Current().PrefsOf().PrefetchCacheBytes)
 }

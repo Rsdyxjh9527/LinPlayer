@@ -10,8 +10,10 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"linplayer/core/paths"
 )
@@ -224,6 +226,94 @@ type diskCache struct {
 	ring  int64
 	path  string
 	total int64
+	limit int64 // 用户设的视频缓存上限;0 = 不限
+}
+
+// activeCaches 本进程正在用的缓存文件,自动清理绝不删(正在播放)。
+var activeCaches = struct {
+	mu    sync.Mutex
+	paths map[string]bool
+}{paths: map[string]bool{}}
+
+func markActive(path string, on bool) {
+	activeCaches.mu.Lock()
+	defer activeCaches.mu.Unlock()
+	if on {
+		activeCaches.paths[path] = true
+	} else {
+		delete(activeCaches.paths, path)
+	}
+}
+
+// CacheUsage 视频缓存目录当前总占用(字节),设置页显示用。
+func CacheUsage() int64 {
+	ents, err := os.ReadDir(paths.PrefetchCache())
+	if err != nil {
+		return 0
+	}
+	var total int64
+	for _, e := range ents {
+		if info, err := e.Info(); err == nil && !e.IsDir() {
+			total += info.Size()
+		}
+	}
+	return total
+}
+
+// TrimToLimit 把视频缓存目录压到 limit 以内:按修改时间从旧到新删 .part,
+// 正在播放的(本进程活跃文件)不删;limit<=0(不限)什么都不做。
+// 触发点:核心启动、新缓存建好、播放结束、设置里调小上限。失败一律忽略。
+func TrimToLimit(limit int64) {
+	if limit <= 0 {
+		return
+	}
+	trimDir(paths.PrefetchCache(), limit)
+}
+
+func trimDir(dir string, limit int64) {
+	ents, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	type cand struct {
+		path string
+		size int64
+		mod  time.Time
+	}
+	var total int64
+	var cands []cand
+	activeCaches.mu.Lock()
+	active := make(map[string]bool, len(activeCaches.paths))
+	for k := range activeCaches.paths {
+		active[k] = true
+	}
+	activeCaches.mu.Unlock()
+	for _, e := range ents {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".part") {
+			continue
+		}
+		info, err := e.Info()
+		if err != nil {
+			continue
+		}
+		total += info.Size()
+		full := filepath.Join(dir, e.Name())
+		if !active[full] {
+			cands = append(cands, cand{full, info.Size(), info.ModTime()})
+		}
+	}
+	if total <= limit {
+		return
+	}
+	sort.Slice(cands, func(i, j int) bool { return cands[i].mod.Before(cands[j].mod) })
+	for _, c := range cands {
+		if total <= limit {
+			break
+		}
+		if os.Remove(c.path) == nil {
+			total -= c.size
+		}
+	}
 }
 
 // sweepOrphans 清掉**别的进程**留下的分段缓存文件。
@@ -275,17 +365,25 @@ func newDiskCache(total, cacheBytes int64, threads int) (*diskCache, error) {
 	if err != nil {
 		return nil, err
 	}
-	want := cacheBytes / ChunkSize
+	all := (total + ChunkSize - 1) / ChunkSize
+	want := all // cacheBytes<=0 = 不限:环覆盖整片
+	if cacheBytes > 0 {
+		want = cacheBytes / ChunkSize
+	}
 	if min := int64(threads) * 2; want < min {
 		want = min
 	}
-	if all := (total + ChunkSize - 1) / ChunkSize; want > all {
+	if want > all {
 		want = all // 比整片还大就没必要
 	}
 	if want < 1 {
 		want = 1
 	}
-	return &diskCache{f: f, slots: map[int64]int64{}, ring: want, path: path, total: total}, nil
+	d := &diskCache{f: f, slots: map[int64]int64{}, ring: want, path: path, total: total, limit: cacheBytes}
+	markActive(path, true)
+	// 新缓存写入后压总量:旧会话/残留文件超限就从最旧删起(本文件已登记活跃,不删)。
+	TrimToLimit(cacheBytes)
+	return d, nil
 }
 
 /*
@@ -444,9 +542,12 @@ func (d *diskCache) get(c int64, length int) []byte {
 // close 关文件并删掉它。**会话内缓存,退出即清,不留垃圾。**
 func (d *diskCache) close() {
 	d.mu.Lock()
-	defer d.mu.Unlock()
 	_ = d.f.Close()
 	_ = os.Remove(d.path)
+	d.mu.Unlock()
+	markActive(d.path, false)
+	// 播放结束再压一次总量(别的会话可能在这期间把目录顶超)。
+	TrimToLimit(d.limit)
 }
 
 // sizeOnDisk 当前文件实际长度。测试用:验「占用恒 = 上限」。
