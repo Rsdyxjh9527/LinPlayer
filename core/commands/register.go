@@ -68,6 +68,7 @@ func RegisterAll(version string) {
 	registerCloudMediaBridges()
 	registerLocalImageRoots()
 	registerJavImageOrigins()
+	registerJavEnrichHooks()
 }
 
 // registerJavImageOrigins 登记番号刮削封面图源进图片通道白名单。
