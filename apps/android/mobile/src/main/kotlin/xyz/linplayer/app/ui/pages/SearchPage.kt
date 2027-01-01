@@ -495,7 +495,7 @@ fun SearchPage(nav: NavController, entry: NavBackStackEntry) {
                             name,
                             Item.list(g["emby_items"]),
                             // 图片按条目所属服务器拼,拿活跃服务器拼会串图
-                            { app.imageUrlOnServer(g.str("server_url"), it.id, "Primary", 330) },
+                            { app.imageUrlOnServer(g.str("server_url"), it.id, "Primary", 330, it.primaryImageTag) },
                             { item ->
                                 // 跨服条目先切服再进详情,详情页读的是活跃服务器
                                 scope.launch {
@@ -585,7 +585,7 @@ fun SearchPage(nav: NavController, entry: NavBackStackEntry) {
                                 LpRow(
                                     "分集",
                                     eps,
-                                    { app.imageUrl(it.id, "Primary", 220) },
+                                    { app.imageUrl(it.id, "Primary", 220, it.primaryImageTag) },
                                     {
                                         recordHistory(q)
                                         nav.navigate(Route.Detail(it.id, "Episode"))
@@ -619,7 +619,7 @@ private fun SearchPosterGrid(items: List<Item>, onOpen: (Item) -> Unit) {
                         val it2 = items[i]
                         MediaCard(
                             it2,
-                            app.imageUrl(it2.id, "Primary", 330),
+                            app.imageUrl(it2.id, "Primary", 330, it2.primaryImageTag),
                             { onOpen(it2) },
                             Modifier.weight(1f),
                             menu = null,

@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +36,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -44,6 +46,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImagePainter
 import coil3.compose.rememberAsyncImagePainter
+import coil3.request.CachePolicy
+import coil3.request.ImageRequest
 import xyz.linplayer.app.data.Item
 import xyz.linplayer.app.data.UiPrefs
 import xyz.linplayer.app.ui.theme.LpDuration
@@ -83,8 +87,23 @@ fun NetImage(
             }
             return@Box
         }
-        val painter = rememberAsyncImagePainter(url)
+        // 加载失败自动重试两次:一次瞬时失败(回源超时/限流冷却)不该让封面
+        // 一直空白到滑出屏幕。重试绕过 Coil 内存缓存,核心层会重新回源。
+        var attempt by remember(url) { mutableStateOf(0) }
+        val ctx = LocalContext.current
+        val painter = rememberAsyncImagePainter(
+            if (attempt == 0) url else ImageRequest.Builder(ctx)
+                .data(url + if (url.contains("?")) "&retry=$attempt" else "?retry=$attempt")
+                .memoryCachePolicy(CachePolicy.DISABLED)
+                .build()
+        )
         val state by painter.state.collectAsState()
+        LaunchedEffect(state, attempt) {
+            if (state is AsyncImagePainter.State.Error && attempt < 2) {
+                kotlinx.coroutines.delay(1500L * (attempt + 1))
+                attempt++
+            }
+        }
         val ready = state is AsyncImagePainter.State.Success
         val alpha by animateFloatAsState(
             if (ready) 1f else 0f,

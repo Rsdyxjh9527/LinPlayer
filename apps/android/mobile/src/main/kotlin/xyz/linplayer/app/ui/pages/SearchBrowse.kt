@@ -254,7 +254,7 @@ internal fun SearchBrowse(onOpen: (Item) -> Unit) {
                                 val it2 = items[i]
                                 MediaCard(
                                     it2,
-                                    app.imageUrl(it2.id, "Primary", 330),
+                                    app.imageUrl(it2.id, "Primary", 330, it2.primaryImageTag),
                                     { onOpen(it2) },
                                     Modifier.weight(1f),
                                     menu = null,

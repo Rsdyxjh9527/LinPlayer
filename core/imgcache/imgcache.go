@@ -302,6 +302,21 @@ func Sweep() {
 	}
 }
 
+// Delete 删掉一个键的两层缓存。命中坏数据(非图片字节)时淘汰用,
+// 否则坏图按 30 天 TTL 一直供下去,界面永远空白。
+func Delete(key string) {
+	memMu.Lock()
+	if e, ok := memMap[key]; ok {
+		memTotal -= int64(len(e.bytes))
+		delete(memMap, key)
+	}
+	memMu.Unlock()
+	_ = os.Remove(fileOf(key))
+}
+
+// IsImage 按魔数判断是不是图片字节(Sniff 认得的格式)。
+func IsImage(b []byte) bool { return Sniff(b) != "application/octet-stream" }
+
 // SizeBytes 磁盘层当前占用(设置页「已用 xx MB」用)。
 func SizeBytes() int64 {
 	ents, err := os.ReadDir(Dir())
@@ -345,6 +360,10 @@ func Sniff(b []byte) string {
 		return "image/gif"
 	case len(b) >= 12 && string(b[:4]) == "RIFF" && string(b[8:12]) == "WEBP":
 		return "image/webp"
+	case len(b) >= 12 && string(b[4:8]) == "ftyp" && (string(b[8:12]) == "avif" || string(b[8:12]) == "avis"):
+		return "image/avif"
+	case len(b) >= 2 && b[0] == 'B' && b[1] == 'M':
+		return "image/bmp"
 	default:
 		return "application/octet-stream"
 	}

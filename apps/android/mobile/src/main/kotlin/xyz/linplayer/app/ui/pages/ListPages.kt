@@ -168,7 +168,7 @@ fun FavoritesPage(nav: NavController) {
                     items(items, key = { it.id }) {
                         MediaCard(
                             item = it,
-                            imageUrl = app.imageUrl(it.id, "Primary", 330),
+                            imageUrl = app.imageUrl(it.id, "Primary", 330, it.primaryImageTag),
                             onOpen = { nav.navigate(Route.Detail(it.id, it.type)) },
                             m = Modifier.fillMaxWidth(),
                             menu = cardActions(app, scope, it),
@@ -461,7 +461,7 @@ fun FacetPage(nav: NavController, entry: NavBackStackEntry) {
                     items(items, key = { it.id }) {
                         MediaCard(
                             item = it,
-                            imageUrl = app.imageUrl(it.id, "Primary", 330),
+                            imageUrl = app.imageUrl(it.id, "Primary", 330, it.primaryImageTag),
                             onOpen = { nav.navigate(Route.Detail(it.id, it.type)) },
                             m = Modifier.fillMaxWidth(),
                             menu = cardActions(app, scope, it),

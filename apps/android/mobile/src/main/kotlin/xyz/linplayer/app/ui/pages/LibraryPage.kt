@@ -412,7 +412,7 @@ fun LibraryPage(nav: NavController, entry: NavBackStackEntry) {
                         items(items, key = { it.id }, contentType = { "poster" }) { it2 ->
                             MediaCard(
                                 item = it2,
-                                imageUrl = app.imageUrl(it2.id, "Primary", 330),
+                                imageUrl = app.imageUrl(it2.id, "Primary", 330, it2.primaryImageTag),
                                 onOpen = { nav.navigate(Route.Detail(it2.id, it2.type)) },
                                 m = Modifier.fillMaxWidth(),
                                 menu = cardActions(app, scope, it2),

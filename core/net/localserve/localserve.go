@@ -335,12 +335,26 @@ func maxReusableHeight(wantH int) int {
 // 1) 先查规范键（支持切线复用）；
 // 2) 若规范键与当前线路 URL 不同，兼容回查旧线路键（平滑承接升级前已有缓存）；
 // 3) 若请求指定高度档位且未命中，向下兼容复用已缓存的更高清晰度档位（绝不用小图顶大图）。
+// cachedImage 读缓存并校验是图片字节:历史上游回过占位/错误页被当图缓存后,
+// 按 30 天 TTL 一直供坏图(网格空白、详情不同高度键却正常)。命中坏数据就淘汰回源。
+func cachedImage(key string) []byte {
+	b := imgcache.Get2L(key)
+	if b == nil {
+		return nil
+	}
+	if !imgcache.IsImage(b) {
+		imgcache.Delete(key)
+		return nil
+	}
+	return b
+}
+
 func (s *Server) lookupCached(origin, src, upstream, key, wq, hq string, raw bool) []byte {
-	if b := imgcache.Get2L(key); b != nil {
+	if b := cachedImage(key); b != nil {
 		return b
 	}
 	if key != upstream {
-		if b := imgcache.Get2L(upstream); b != nil {
+		if b := cachedImage(upstream); b != nil {
 			imgcache.MemPut(key, b)
 			return b
 		}
@@ -362,11 +376,11 @@ func (s *Server) lookupCached(origin, src, upstream, key, wq, hq string, raw boo
 			continue
 		}
 		altKey := s.canonicalKey(origin, altUp)
-		if b := imgcache.Get2L(altKey); b != nil {
+		if b := cachedImage(altKey); b != nil {
 			return b
 		}
 		if altKey != altUp {
-			if b := imgcache.Get2L(altUp); b != nil {
+			if b := cachedImage(altUp); b != nil {
 				imgcache.MemPut(altKey, b)
 				return b
 			}
@@ -585,7 +599,7 @@ func (s *Server) fetchSingleflight(
 		}
 
 		// 拿名额后再复查一次缓存与冷却窗口,防止排队期间已有同键落盘或同源触发 429
-		if b := imgcache.Get2L(key); b != nil {
+		if b := cachedImage(key); b != nil {
 			call.body = b
 			return
 		}
@@ -756,6 +770,10 @@ func (s *Server) fetch(ctx context.Context, u string, headers http.Header) ([]by
 	}
 	if len(b) == 0 {
 		return nil, errors.New("上游给了个空响应")
+	}
+	// 非图片字节(错误页/占位 HTML)绝不进缓存,否则坏图被供 30 天。
+	if !imgcache.IsImage(b) {
+		return nil, errors.New("上游返回的不是图片")
 	}
 	return b, nil
 }

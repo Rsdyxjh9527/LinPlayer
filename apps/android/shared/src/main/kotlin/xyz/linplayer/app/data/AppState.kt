@@ -178,25 +178,28 @@ class AppState(val core: CorePort, scope: CoroutineScope) {
 
     val isUhd: Boolean get() = _session.value?.isUhd == true
 
-    fun imageUrl(itemId: String?, kind: String = "Primary", height: Int = 330): String? {
+    fun imageUrl(itemId: String?, kind: String = "Primary", height: Int = 330, tag: String? = null): String? {
         val sess = _session.value ?: return null
         if (sess.isUhd) return null
-        return imageUrlOnServer(sess.server, itemId, kind, height)
+        return imageUrlOnServer(sess.server, itemId, kind, height, tag)
     }
 
     /**
      * 指定服务器上的条目图片。聚合视界/聚合搜索的条目来自多台服,
      * 必须按条目所属服务器拼图 —— 拿当前活跃服务器拼,两台服数字 id 一撞就串图。
      */
-    fun imageUrlOnServer(serverUrl: String?, itemId: String?, kind: String = "Primary", height: Int = 330): String? {
+    fun imageUrlOnServer(serverUrl: String?, itemId: String?, kind: String = "Primary", height: Int = 330, tag: String? = null): String? {
         if (itemId.isNullOrEmpty()) return null
         if (itemId.startsWith("http://") || itemId.startsWith("https://")) return proxiedImage(itemId, height)
-        if (serverUrl.isNullOrEmpty()) return imageUrl(itemId, kind, height)
+        if (serverUrl.isNullOrEmpty()) return imageUrl(itemId, kind, height, tag)
         val base = core.localBaseUrl
         if (base.isEmpty()) return null
         // Backdrop 要带序号,Primary/Logo 不带 —— 不带的话某些 fork 直接 404
         val seg = if (kind == "Backdrop") "Backdrop/0" else kind
-        val upstream = "${serverUrl.trimEnd('/')}/Items/$itemId/Images/$seg?quality=90"
+        // tag 进上游 URL = 进核心缓存键:服务器换封面/tag 刷新后旧缓存自动失效,
+        // 否则网格拿着旧占位图缓存 30 天,详情大图(不同高度键)却能显示。
+        val tagQ = if (!tag.isNullOrEmpty()) "&tag=${Uri.encode(tag)}" else ""
+        val upstream = "${serverUrl.trimEnd('/')}/Items/$itemId/Images/$seg?quality=90$tagQ"
         return "$base/img?src=${Uri.encode(upstream)}&h=${ladder(height)}"
     }
 
@@ -222,7 +225,7 @@ class AppState(val core: CorePort, scope: CoroutineScope) {
             }
         else -> (item.posterUrl?.takeIf { it.isNotEmpty() } ?: item.backdropUrl?.takeIf { it.isNotEmpty() })
             ?.let { proxiedImage(it, height) }
-            ?: imageUrl(item.id, kind, height)
+            ?: imageUrl(item.id, kind, height, if (kind == "Primary") item.primaryImageTag else null)
     }
 
     /** 媒体库封面地址：支持 UHD 合集直连海报与 Emby 媒体库封面。 */

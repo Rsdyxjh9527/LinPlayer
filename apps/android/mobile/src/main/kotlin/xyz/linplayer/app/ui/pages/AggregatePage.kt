@@ -144,7 +144,7 @@ fun AggregatePage(nav: NavController) {
                             title = "继续观看",
                             items = g.resume,
                             // 图片按条目所属服务器拼:拿活跃服务器拼会串图(数字 id 跨服相撞)
-                            imageUrl = { app.imageUrlOnServer(g.serverUrl, it.id, "Primary", 220) },
+                            imageUrl = { app.imageUrlOnServer(g.serverUrl, it.id, "Primary", 220, it.primaryImageTag) },
                             onOpen = { item ->
                                 // 详情页读的是活跃服务器:跨服条目先切服,成功后再进
                                 if (g.active) {
