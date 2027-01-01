@@ -260,12 +260,7 @@ fun SettingsPage(nav: NavController) {
             val sc = runCatching { app.call("localmedia.getSettings") }.getOrNull().obj()
             if (sc != null) {
                 val th = (sc.long("threads") ?: 2L).toInt().coerceIn(2, 12)
-                val ai = when (sc.str("ai_mode")) {
-                    "always" -> "AI 始终"
-                    "off" -> "仅规则"
-                    else -> "AI 兜底"
-                }
-                scraperSummary = "$th 线程 · $ai"
+                scraperSummary = "本地 $th 线程"
             }
         }
     }
@@ -347,7 +342,7 @@ fun SettingsPage(nav: NavController) {
                     )
                     InsetHairline(Sp.x48)
                     SettingsRow(
-                        label = "刮削与 AI",
+                        label = "刮削",
                         icon = LpIcons.sparkle,
                         value = scraperSummary,
                         arrow = true,
@@ -440,7 +435,7 @@ fun SettingsSubPage(nav: NavController, entry: NavBackStackEntry) {
         "shot" -> "截屏"
         "appearance" -> "外观"
         "sync" -> "同步与内容"
-        "scraper" -> "刮削与 AI"
+        "scraper" -> "刮削"
         "storage" -> "数据与存储"
         else -> "关于与更新"
     }

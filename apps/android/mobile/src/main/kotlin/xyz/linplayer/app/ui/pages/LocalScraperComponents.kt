@@ -54,7 +54,6 @@ import xyz.linplayer.app.data.strList
 import xyz.linplayer.app.ui.components.Body
 import xyz.linplayer.app.ui.components.BtnKind
 import xyz.linplayer.app.ui.components.Dim3
-import xyz.linplayer.app.ui.components.Hairline
 import xyz.linplayer.app.ui.components.LpButton
 import xyz.linplayer.app.ui.components.LpField
 import xyz.linplayer.app.ui.components.LpPill
@@ -372,7 +371,7 @@ fun SourceScrapeConfigSheet(
         ) {
             SettingsRow(
                 label = "开启刮削为媒体库",
-                sub = "纯应用内只读索引，绝不向本地或网盘写入任何文件",
+                sub = "选好的目录扫成海报墙，只读索引，不往网盘写文件",
                 switch = enabled,
                 onSwitch = { enabled = it },
             )
@@ -382,13 +381,13 @@ fun SourceScrapeConfigSheet(
         Spacer(Modifier.height(Sp.x6))
         Row(horizontalArrangement = Arrangement.spacedBy(Sp.x8)) {
             LpPill(
-                text = "海报墙视图",
+                text = "海报墙",
                 selected = defaultView == "library",
                 onClick = { defaultView = "library" },
                 icon = LpIcons.grid,
             )
             LpPill(
-                text = "文件夹视图",
+                text = "文件夹",
                 selected = defaultView == "folder",
                 onClick = { defaultView = "folder" },
                 icon = LpIcons.folder,
@@ -960,47 +959,28 @@ private fun cleanQueryHint(raw: String): String {
 }
 
 /**
- * 设置页 · 刮削与 AI 面板（LOCAL-SCRAPER-SPEC §10.2）：
- * - 扫描并发线程数（2~12，默认 2）
- * - AI 识别模式（off / fallback / always）与可选模型覆写
- * - 云端规则包版本、自定义规则地址与手动刷新（localmedia.refreshRules）
+ * 设置页 · 刮削面板：
+ * - 服务器刮削：触发服务器全流程入库（封面/中文标题/评分/简介/剧照）
+ * - 本地刮削：扫描并发；番号片在网盘源目录设置里选目录扫描，手机本地抓取
+ * AI 识别与云端规则包 core 默认值照常工作，界面不展示没必要的选项。
  */
 @Composable
 internal fun ScraperSettingsPanel() {
     val app = LocalApp.current
     val scope = rememberCoroutineScope()
-    val c = Lp.colors
 
     var loading by remember { mutableStateOf(true) }
-    var saving by remember { mutableStateOf(false) }
-    var refreshingRules by remember { mutableStateOf(false) }
-
     var threads by remember { mutableStateOf(2) }
-    var aiMode by remember { mutableStateOf("fallback") }
-    var aiModelOverride by remember { mutableStateOf("") }
-    var rulesUrl by remember { mutableStateOf("") }
-    var rulesVersion by remember { mutableStateOf("") }
-    var rulesUpdatedAt by remember { mutableStateOf(0L) }
-    var showAiPicker by remember { mutableStateOf(false) }
 
     // 服务器刮削(立即刮削入库):触发后轮询 job 状态,面板内显示进度与结果摘要
     var scrapeJob by remember { mutableStateOf<String?>(null) }
     var scrapeRunning by remember { mutableStateOf(false) }
     var scrapeStatusLine by remember { mutableStateOf("") }
 
-    fun applySettingsObj(o: JsonObject?) {
-        if (o == null) return
-        threads = (o.long("threads") ?: 2L).toInt().coerceIn(2, 12)
-        aiMode = o.str("ai_mode")?.takeIf { it in listOf("off", "fallback", "always") } ?: "fallback"
-        aiModelOverride = o.str("ai_model_override").orEmpty()
-        rulesUrl = o.str("rules_url").orEmpty()
-        rulesVersion = o.str("rules_version").orEmpty()
-        rulesUpdatedAt = o.long("rules_updated_at") ?: 0L
-    }
-
     LaunchedEffect(Unit) {
         loading = true
-        applySettingsObj(runCatching { app.call("localmedia.getSettings") }.getOrNull().obj())
+        val o = runCatching { app.call("localmedia.getSettings") }.getOrNull().obj()
+        if (o != null) threads = (o.long("threads") ?: 2L).toInt().coerceIn(2, 12)
         loading = false
     }
 
@@ -1043,43 +1023,21 @@ internal fun ScraperSettingsPanel() {
         }
     }
 
-    fun saveSettings(
-        newThreads: Int = threads,
-        newAiMode: String = aiMode,
-        newModel: String = aiModelOverride,
-        newRulesUrl: String = rulesUrl,
-        toastOk: Boolean = true,
-    ) {
-        saving = true
+    // 只传 threads:core 部分更新,AI/规则包等未展示设置保持原值不动。
+    fun saveThreads(next: Int) {
+        threads = next
         scope.launch {
             runCatching {
-                app.call(
-                    "localmedia.setSettings",
-                    args(
-                        "threads" to newThreads.coerceIn(2, 12),
-                        "ai_mode" to newAiMode,
-                        "ai_model_override" to newModel.trim(),
-                        "rules_url" to newRulesUrl.trim(),
-                    ),
-                ).obj()
+                app.call("localmedia.setSettings", args("threads" to next.coerceIn(2, 12))).obj()
             }.onSuccess { res ->
-                applySettingsObj(res)
-                if (toastOk) app.toast("刮削设置已保存", ToastKind.Ok)
+                if (res != null) threads = (res.long("threads") ?: next.toLong()).toInt().coerceIn(2, 12)
             }.onFailure { app.report(it) }
-            saving = false
         }
     }
 
-    val aiModeOptions = listOf(
-        "off" to "关闭（仅规则 + TMDB）",
-        "fallback" to "兜底（推荐，低置信度时调用）",
-        "always" to "总是使用 AI 语义清洗",
-    )
-    val aiModeLabel = aiModeOptions.firstOrNull { it.first == aiMode }?.second ?: aiMode
-
     if (loading) {
         Column(Modifier.padding(Sp.x16), verticalArrangement = Arrangement.spacedBy(Sp.x10)) {
-            repeat(3) { Skeleton(Modifier.fillMaxWidth().height(56.dp), LpRadius.panel) }
+            repeat(2) { Skeleton(Modifier.fillMaxWidth().height(56.dp), LpRadius.panel) }
         }
         return
     }
@@ -1090,7 +1048,7 @@ internal fun ScraperSettingsPanel() {
             Modifier.fillMaxWidth().padding(Sp.x16),
             verticalArrangement = Arrangement.spacedBy(Sp.x10),
         ) {
-            Dim3("在 115 里加了新片不用等每日自动刮削,点一下服务器立即跑全流程入库(封面、中文标题、评分、简介、剧照)。")
+            Dim3("服务器跑全流程入库：封面、中文标题、评分、简介、剧照。在 115 加了新片不用等每日自动刮削，点一下立即开始。")
             PrimaryButton(
                 text = if (scrapeRunning) "刮削中…" else "立即刮削入库",
                 onClick = {
@@ -1119,118 +1077,22 @@ internal fun ScraperSettingsPanel() {
         }
     }
 
-    GroupLabel("扫描与风控并发")
+    GroupLabel("本地刮削")
     SettingsGroup(Modifier.padding(horizontal = Sp.x16)) {
+        Column(
+            Modifier.fillMaxWidth().padding(start = Sp.x16, end = Sp.x16, top = Sp.x16),
+        ) {
+            Dim3("番号片在软件里刮：到网盘源的目录设置选好文件夹（比如日产系）保存并扫描，封面和中文标题在手机上抓，不靠服务器。")
+        }
         StepperRow(
-            label = "扫描并发线程数",
-            sub = if (threads > 4) "线程超过 4 可能增加 115 等网盘风控概率，建议保持 2~4" else "默认 2 线程，支持 2~12 调节",
+            label = "扫描并发",
+            sub = if (threads > 4) "调太高可能触发网盘风控，建议保持 2~4" else "同时扫描的线程数，建议 2~4，调高可能触发网盘风控",
             value = threads.toDouble(),
             min = 2.0,
             max = 12.0,
             step = 1.0,
             fmt = { "${it.toInt()} 线程" },
-            onChange = { v ->
-                val next = v.toInt().coerceIn(2, 12)
-                threads = next
-                saveSettings(newThreads = next, toastOk = false)
-            },
-        )
-    }
-
-    GroupLabel("AI 语义识别")
-    SettingsGroup(Modifier.padding(horizontal = Sp.x16)) {
-        SettingsRow(
-            label = "AI 识别模式",
-            sub = "复用翻译设置中的 LLM 服务商与 API Key，仅做路径清洗，元数据仍以 TMDB 为准",
-            value = aiModeLabel,
-            arrow = true,
-            onClick = { showAiPicker = true },
-        )
-        InsetHairline()
-        Column(
-            Modifier.fillMaxWidth().padding(Sp.x16),
-            verticalArrangement = Arrangement.spacedBy(Sp.x10),
-        ) {
-            LpField(
-                value = aiModelOverride,
-                onChange = { aiModelOverride = it },
-                placeholder = "留空则复用翻译模型（推荐 deepseek-chat / gpt-4o-mini）",
-                label = "AI 模型覆写（可选）",
-            )
-            LpButton(
-                text = if (saving) "保存中…" else "保存 AI 模型配置",
-                onClick = { saveSettings() },
-                kind = BtnKind.Secondary,
-                enabled = !saving,
-            )
-        }
-    }
-
-    GroupLabel("云端规则包")
-    SettingsGroup(Modifier.padding(horizontal = Sp.x16)) {
-        SettingsRow(
-            label = "当前规则包版本",
-            sub = if (rulesUpdatedAt > 0L) "已启用云端规则热更新" else "当前使用内置基线规则",
-            value = rulesVersion.ifBlank { "内置基线" },
-            numericValue = true,
-            arrow = false,
-        )
-        InsetHairline()
-        Column(
-            Modifier.fillMaxWidth().padding(Sp.x16),
-            verticalArrangement = Arrangement.spacedBy(Sp.x10),
-        ) {
-            LpField(
-                value = rulesUrl,
-                onChange = { rulesUrl = it },
-                placeholder = "留空使用默认云端规则地址",
-                label = "自定义规则包 URL（可选）",
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(Sp.x10)) {
-                LpButton(
-                    text = "保存地址",
-                    onClick = { saveSettings() },
-                    m = Modifier.weight(1f),
-                    kind = BtnKind.Secondary,
-                    enabled = !saving,
-                )
-                PrimaryButton(
-                    text = "更新规则包",
-                    onClick = {
-                        refreshingRules = true
-                        scope.launch {
-                            runCatching { app.call("localmedia.refreshRules").obj() }
-                                .onSuccess { res ->
-                                    val ver = res.str("version").orEmpty()
-                                    val updated = res.bool("updated")
-                                    if (ver.isNotBlank()) rulesVersion = ver
-                                    app.toast(
-                                        if (updated) "规则包已更新至 $ver" else "已是最新规则包 ($ver)",
-                                        ToastKind.Ok,
-                                    )
-                                }
-                                .onFailure { app.report(it) }
-                            refreshingRules = false
-                        }
-                    },
-                    m = Modifier.weight(1f),
-                    loading = refreshingRules,
-                )
-            }
-        }
-    }
-
-    if (showAiPicker) {
-        OptionPickerSheet(
-            title = "AI 识别模式",
-            options = aiModeOptions.map { it.second },
-            current = aiModeLabel,
-            onDismiss = { showAiPicker = false },
-            onPick = { pickedLabel ->
-                val pickedKey = aiModeOptions.firstOrNull { it.second == pickedLabel }?.first ?: "fallback"
-                aiMode = pickedKey
-                saveSettings(newAiMode = pickedKey)
-            },
+            onChange = { v -> saveThreads(v.toInt().coerceIn(2, 12)) },
         )
     }
 }
