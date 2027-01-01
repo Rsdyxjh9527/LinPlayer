@@ -88,12 +88,12 @@ func PlaySourceRecorded(url, title string, resumeSecs float64,
 		if ua != "" {
 			merged["User-Agent"] = ua
 		}
-		if h := proxyForWithHeaders(context.Background(), url, prefs, true, merged); h != nil {
+		if h := proxyForWithHeaders(context.Background(), url, prefs, true, merged, 0); h != nil {
 			bus.Logf("info", "SOURCE PLAY 启用低并发分片代理(threads<=2, headers=%d)", len(merged))
 			playURL = h.URL
 			playHeaders = nil
 			playUA = ""
-		} else if h := relayProxyForWithHeaders(context.Background(), url, merged); h != nil {
+		} else if h := relayProxyForWithHeaders(context.Background(), url, merged, 0); h != nil {
 			bus.Logf("info", "SOURCE PLAY 回退本机流式透传代理(headers=%d)", len(merged))
 			playURL = h.URL
 			playHeaders = nil

@@ -304,12 +304,12 @@ func startPrefetch(ctx context.Context, s *emby.Session, target *emby.PlaybackTa
 	// 既避免 libavformat/mpv 超长 Cookie 挂死、绕开夸克开放式 bytes=0- 限速，又控制并发<=2防止触发 115 等网盘风控。
 	// 若上游不返回文件大小导致分片代理无法启动，再回退到纯流式透传代理。
 	if len(target.Headers) > 0 {
-		if h := proxyForWithHeaders(ctx, target.URL, p, true, target.Headers); h != nil {
-			bus.Logf("info", "网盘直链启用低并发分片代理(threads<=2, headers=%d)", len(target.Headers))
+		if h := proxyForWithHeaders(ctx, target.URL, p, true, target.Headers, target.FileSize); h != nil {
+			bus.Logf("info", "网盘直链启用低并发分片代理(threads<=2, headers=%d, known_size=%d)", len(target.Headers), target.FileSize)
 			return h.URL
 		}
-		if h := relayProxyForWithHeaders(ctx, target.URL, target.Headers); h != nil {
-			bus.Logf("info", "网盘直链回退本机流式透传代理(headers=%d)", len(target.Headers))
+		if h := relayProxyForWithHeaders(ctx, target.URL, target.Headers, target.FileSize); h != nil {
+			bus.Logf("info", "网盘直链回退本机流式透传代理(headers=%d, known_size=%d)", len(target.Headers), target.FileSize)
 			return h.URL
 		}
 		closeSharedProxy()

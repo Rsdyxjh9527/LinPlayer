@@ -55,6 +55,7 @@ type PlaybackTarget struct {
 	ExternalSubs  []ExternalSub     `json:"external_subs"`
 	EmbeddedSubs  []EmbeddedSub     `json:"-"` // 供 Go 侧内封字幕提取使用，不改变 resolveStream 对外 JSON 契约
 	Headers       map[string]string `json:"headers,omitempty"`
+	FileSize      int64             `json:"-"` // 本地索引已知文件大小,供本地代理免探测起分片(115 probe 被403时也能起)
 	UHDItemType   string            `json:"uhd_item_type,omitempty"`
 	UHDAssetID    string            `json:"uhd_asset_id,omitempty"`
 }

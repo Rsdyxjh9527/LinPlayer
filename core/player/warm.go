@@ -37,12 +37,12 @@ var (
 // readAhead=false 时起的是**旁路代理**:只把 mpv 读过的字节顺手落进环形缓存,
 // 一段都不超前拉。见 prefetch.StartPassthrough。
 func proxyFor(ctx context.Context, upstreamURL string, p config.Prefs, readAhead bool) *prefetch.Handle {
-	return proxyForWithHeaders(ctx, upstreamURL, p, readAhead, nil)
+	return proxyForWithHeaders(ctx, upstreamURL, p, readAhead, nil, 0)
 }
 
 // proxyForWithHeaders 同 proxyFor，支持附带网盘直链所需的自定义 HTTP Headers（Cookie/Referer/UA）。
 // 网盘场景限制为最多双线程有界 4MB 分片 Range（避免触发 115 等网盘风控，同时绕开夸克开放式 Range 限速）。
-func proxyForWithHeaders(ctx context.Context, upstreamURL string, p config.Prefs, readAhead bool, headers map[string]string) *prefetch.Handle {
+func proxyForWithHeaders(ctx context.Context, upstreamURL string, p config.Prefs, readAhead bool, headers map[string]string, knownSize int64) *prefetch.Handle {
 	proxyMu.Lock()
 	defer proxyMu.Unlock()
 	if sharedProxy != nil {
@@ -59,7 +59,7 @@ func proxyForWithHeaders(ctx context.Context, upstreamURL string, p config.Prefs
 		if len(headers) > 0 && threads > 2 {
 			threads = 2
 		}
-		h, err = prefetch.StartWithHeaders(ctx, upstreamURL, threads, p.PrefetchCacheBytes, headers, nil)
+		h, err = prefetch.StartWithHeadersSize(ctx, upstreamURL, threads, p.PrefetchCacheBytes, headers, knownSize, nil)
 	} else {
 		h, err = prefetch.StartPassthroughWithHeaders(ctx, upstreamURL, p.PrefetchCacheBytes, headers, nil)
 	}
@@ -73,11 +73,11 @@ func proxyForWithHeaders(ctx context.Context, upstreamURL string, p config.Prefs
 
 // relayProxyFor 取一个极轻量纯流式透传代理（32KB 缓冲、无磁盘缓存），专供 32 位低内存 Android TV。
 func relayProxyFor(ctx context.Context, upstreamURL string) *prefetch.Handle {
-	return relayProxyForWithHeaders(ctx, upstreamURL, nil)
+	return relayProxyForWithHeaders(ctx, upstreamURL, nil, 0)
 }
 
 // relayProxyForWithHeaders 同 relayProxyFor，支持附带网盘直链所需的自定义 HTTP Headers（Cookie/Referer/UA）。
-func relayProxyForWithHeaders(ctx context.Context, upstreamURL string, headers map[string]string) *prefetch.Handle {
+func relayProxyForWithHeaders(ctx context.Context, upstreamURL string, headers map[string]string, knownSize int64) *prefetch.Handle {
 	proxyMu.Lock()
 	defer proxyMu.Unlock()
 	if sharedProxy != nil {
@@ -87,7 +87,7 @@ func relayProxyForWithHeaders(ctx context.Context, upstreamURL string, headers m
 		sharedProxy.Close()
 		sharedProxy = nil
 	}
-	h, err := prefetch.StartStreamRelayWithHeaders(ctx, upstreamURL, headers)
+	h, err := prefetch.StartStreamRelayWithHeadersSize(ctx, upstreamURL, headers, knownSize)
 	if err != nil {
 		bus.Logf("warn", "轻量透传代理起不来,回退直连: %v", err)
 		return nil

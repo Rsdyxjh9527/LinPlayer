@@ -149,6 +149,7 @@ func (a *Adapter) ResolveStream(ctx context.Context, s *emby.Session, itemID, me
 		SourceName:    chosen.FileName,
 		ExternalSubs:  extSubs,
 		Headers:       rp.HTTPHeaders,
+		FileSize:      chosen.SizeBytes,
 	}, nil
 }
 

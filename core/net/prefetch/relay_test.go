@@ -229,3 +229,93 @@ func TestStartStreamRelay_LogsUpstreamErrorSanitized(t *testing.T) {
 		t.Fatalf("error log leaked api_key: %q", line)
 	}
 }
+
+func TestNormalizeOpenRange(t *testing.T) {
+	cases := []struct {
+		in   string
+		size int64
+		want string
+	}{
+		{"bytes=0-", 1000, "bytes=0-999"},
+		{"bytes=500-", 1000, "bytes=500-999"},
+		{"bytes=0-99", 1000, "bytes=0-99"},
+		{"bytes=0-", 0, "bytes=0-"},
+		{"bytes=-500", 1000, "bytes=-500"},
+		{"", 1000, ""},
+	}
+	for _, c := range cases {
+		if got := normalizeOpenRange(c.in, c.size); got != c.want {
+			t.Errorf("normalizeOpenRange(%q,%d)=%q want %q", c.in, c.size, got, c.want)
+		}
+	}
+}
+
+// 115 CDN 对带 Range 回403:透传应无 Range 重试一次,中段请求合成206。
+func TestStreamRelay_403RetryNoRange(t *testing.T) {
+	payload := bytes.Repeat([]byte("0123456789abcdef"), 4096)
+	var ranges []string
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ranges = append(ranges, r.Header.Get("Range"))
+		if r.Header.Get("Range") != "" {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		w.Header().Set("Content-Type", "video/mp4")
+		http.ServeContent(w, r, "test.mp4", time.Time{}, bytes.NewReader(payload))
+	}))
+	defer up.Close()
+	h, err := StartStreamRelayWithHeadersSize(context.Background(), up.URL,
+		map[string]string{"Cookie": "UID=x", "Referer": "https://115.com/"}, int64(len(payload)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer h.Close()
+	req, _ := http.NewRequest(http.MethodGet, h.URL, nil)
+	req.Header.Set("Range", "bytes=100-")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusPartialContent {
+		t.Fatalf("status=%d want 206", resp.StatusCode)
+	}
+	if !bytes.Equal(body, payload[100:]) {
+		t.Fatalf("body mismatch len=%d want %d", len(body), len(payload)-100)
+	}
+	if len(ranges) != 2 || ranges[0] != fmt.Sprintf("bytes=100-%d", len(payload)-1) || ranges[1] != "" {
+		t.Fatalf("upstream ranges=%v", ranges)
+	}
+}
+
+// probe(bytes=0-0)被403不给大小时,已知大小应能起分片代理并正常供流。
+func TestStartWithHeadersSize_Probe403KnownSize(t *testing.T) {
+	payload := bytes.Repeat([]byte("0123456789abcdef"), 8192) // 128KB
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Range") == "bytes=0-0" {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		w.Header().Set("Content-Type", "video/mp4")
+		http.ServeContent(w, r, "test.mp4", time.Time{}, bytes.NewReader(payload))
+	}))
+	defer up.Close()
+	h, err := StartWithHeadersSize(context.Background(), up.URL, 2, 64<<20,
+		map[string]string{"Cookie": "UID=x"}, int64(len(payload)), nil)
+	if err != nil {
+		t.Fatalf("StartWithHeadersSize: %v", err)
+	}
+	defer h.Close()
+	req, _ := http.NewRequest(http.MethodGet, h.URL, nil)
+	req.Header.Set("Range", "bytes=0-99")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusPartialContent || !bytes.Equal(body, payload[:100]) {
+		t.Fatalf("status=%d bodylen=%d", resp.StatusCode, len(body))
+	}
+}

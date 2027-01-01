@@ -20,11 +20,11 @@
 package prefetch
 
 import (
+	"linplayer/core/bus"
 	"linplayer/core/httpx"
 	"linplayer/core/net/tlspolicy"
 
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -222,6 +222,7 @@ type origin struct {
 	resignDisabled bool
 
 	totalSize       int64
+	knownSize       int64 // 调用方已知大小(本地索引),probe拿不到时兜底
 	contentType     string
 	threads         int
 	readAheadChunks int64
@@ -257,6 +258,13 @@ func Start(ctx context.Context, upstreamURL string, threads int, cacheLimit int6
 // 使用有界 Range（bytes=start-end）拉取，彻底避开网盘 CDN 对开放式 bytes=0- 的限速与 libavformat 挂死。
 // 网盘场景严格控制并发拉取线程数（threads 钳进 1~2），避免触发 115 等网盘风控；超前缓存窗口仍按用户缓存设置走。
 func StartWithHeaders(ctx context.Context, upstreamURL string, threads int, cacheLimit int64, headers map[string]string, onInvalid ResignFn) (*Handle, error) {
+	return StartWithHeadersSize(ctx, upstreamURL, threads, cacheLimit, headers, 0, onInvalid)
+}
+
+// StartWithHeadersSize 同 StartWithHeaders,knownSize>0 时为调用方已知文件大小:
+// 上游 probe 被拒(115 CDN 对 bytes=0-0 探测回403、无Content-Range)也能用已知大小起分片代理,
+// 分片请求全是有界 Range,不再回退到开放式 bytes=0- 透传。
+func StartWithHeadersSize(ctx context.Context, upstreamURL string, threads int, cacheLimit int64, headers map[string]string, knownSize int64, onInvalid ResignFn) (*Handle, error) {
 	if len(headers) > 0 {
 		if threads < 1 {
 			threads = 1
@@ -265,7 +273,7 @@ func StartWithHeaders(ctx context.Context, upstreamURL string, threads int, cach
 			threads = 2
 		}
 		readAhead := max64(readAheadBytes(threads, cacheLimit)/ChunkSize, 1)
-		return start(ctx, upstreamURL, threads, cacheLimit, readAhead, httpx.UA(), headers, onInvalid)
+		return start(ctx, upstreamURL, threads, cacheLimit, readAhead, httpx.UA(), headers, knownSize, onInvalid)
 	}
 	if threads < 2 {
 		threads = 2
@@ -274,7 +282,7 @@ func StartWithHeaders(ctx context.Context, upstreamURL string, threads int, cach
 		threads = 4
 	}
 	readAhead := max64(readAheadBytes(threads, cacheLimit)/ChunkSize, 1)
-	return start(ctx, upstreamURL, threads, cacheLimit, readAhead, httpx.PreloadUA(), headers, onInvalid)
+	return start(ctx, upstreamURL, threads, cacheLimit, readAhead, httpx.PreloadUA(), headers, knownSize, onInvalid)
 }
 
 // StartPassthrough 起一个**只旁路落盘**的代理:mpv 要哪一段就拉哪一段,顺手写进
@@ -291,11 +299,11 @@ func StartPassthrough(ctx context.Context, upstreamURL string, cacheLimit int64,
 
 // StartPassthroughWithHeaders 同 StartPassthrough，支持附带网盘直链所需的自定义 HTTP Headers。
 func StartPassthroughWithHeaders(ctx context.Context, upstreamURL string, cacheLimit int64, headers map[string]string, onInvalid ResignFn) (*Handle, error) {
-	return start(ctx, upstreamURL, 2, cacheLimit, 1, httpx.UA(), headers, onInvalid)
+	return start(ctx, upstreamURL, 2, cacheLimit, 1, httpx.UA(), headers, 0, onInvalid)
 }
 
 func start(ctx context.Context, upstreamURL string, threads int, cacheLimit int64,
-	readAheadChunks int64, ua string, headers map[string]string, onInvalid ResignFn) (*Handle, error) {
+	readAheadChunks int64, ua string, headers map[string]string, knownSize int64, onInvalid ResignFn) (*Handle, error) {
 	var hdrCopy map[string]string
 	if len(headers) > 0 {
 		hdrCopy = make(map[string]string, len(headers))
@@ -328,6 +336,7 @@ func start(ctx context.Context, upstreamURL string, threads int, cacheLimit int6
 		// ★ CheckRedirect 不是为了拦跳转,是为了**顺路把 302 的 Cache-Control 收下来**
 		//   —— 直链落点能缓存多久,只有那一跳自己知道。见 resolve.go。
 		transports: transports,
+		knownSize:  knownSize,
 		onInvalid:  onInvalid,
 		liveMap:    map[int64]*live{},
 	}
@@ -404,7 +413,8 @@ func (o *origin) probe(ctx context.Context, u string) error {
 		return fmt.Errorf("探测文件大小失败: %w", err)
 	}
 	defer resp.Body.Close()
-	_, _ = io.Copy(io.Discard, resp.Body)
+	// 只丢一小段:上游若忽略 Range 回200整文件,全丢等于把整片下完
+	_, _ = io.CopyN(io.Discard, resp.Body, 64<<10)
 
 	// 探测本来就跟完了 302,顺手把落点**和它声明的有效期**一起记下来给 worker 用
 	o.noteResolved(u, resp.Request.URL.String(), slot.ttl())
@@ -416,10 +426,20 @@ func (o *origin) probe(ctx context.Context, u string) error {
 	if i := strings.LastIndex(cr, "/"); i >= 0 {
 		o.totalSize, _ = strconv.ParseInt(strings.TrimSpace(cr[i+1:]), 10, 64)
 	}
+	if o.totalSize <= 0 && resp.ContentLength > 0 && resp.StatusCode == http.StatusOK {
+		o.totalSize = resp.ContentLength
+	}
 	if o.totalSize <= 0 {
+		if o.knownSize > 0 {
+			// 115 CDN 对 probe(bytes=0-0)回403不给大小(build38真机),但本地索引有大小:
+			// 用已知大小起分片代理,分片全是有界Range;真403会在分片拉取时暴露并日志。
+			o.totalSize = o.knownSize
+			bus.Logf("warn", "上游probe未给文件大小(HTTP %d),用本地已知大小 %d 起分片代理 hdrs=%v", resp.StatusCode, o.knownSize, headerNames(o.headers, true))
+			return nil
+		}
 		// ★ 取不到文件大小就**不能代理**:没有 total 就发不出正确的 Content-Length,
 		//   播放器算不出进度条也没法 seek。调用方回退直连。
-		return errors.New("上游没给文件大小,无法代理(调用方回退直连)")
+		return fmt.Errorf("上游没给文件大小(HTTP %d),无法代理(调用方回退直连)", resp.StatusCode)
 	}
 	return nil
 }
