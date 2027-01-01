@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -19,7 +21,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
@@ -40,9 +45,10 @@ import xyz.linplayer.app.ui.theme.LpIcons
 import xyz.linplayer.app.ui.theme.Sp
 
 /**
- * 新增视频:粘贴磁力链接(提交 115 离线下载)或 115 分享链接(转存),
- * 服务器下载/转存后自动刮削入库。进度状态与轮询在 AddVideoTask(全局),
- * 关掉弹窗后顶部横幅继续显示进度,点横幅可重开本弹窗看详情。
+ * 新增视频弹窗,两个页签可点击切换:「新增视频」粘贴磁力/ed2k/115 分享链接提交;
+ * 「入库」看任务详情(阶段/进度/保存路径/完成失败),不再靠弹窗堆状态。
+ * 进度状态与轮询在 AddVideoTask(全局),关掉弹窗后顶部横幅继续显示进度,
+ * 点横幅重开本弹窗并定位到入库页;提交成功自动切到入库页。
  */
 
 private data class DetectedLink(val kind: String, val link: String) // kind: magnet / ed2k / share
@@ -96,6 +102,7 @@ fun AddVideoSheet(onDismiss: () -> Unit) {
     // 无 job 直接完成的提交(极少数)用本地完成行;有 job 的走全局任务状态
     var localDoneLine by remember { mutableStateOf<String?>(null) }
     val task by AddVideoTask.state.collectAsStateWithLifecycle()
+    val tab by AddVideoTask.sheetTab.collectAsStateWithLifecycle()
 
     val detected = remember(text) { detectLink(text) }
     var folders by remember { mutableStateOf(listOf("/日产系", "/日产系/精品4K")) }
@@ -106,10 +113,29 @@ fun AddVideoSheet(onDismiss: () -> Unit) {
             .takeIf { it.isNotEmpty() }?.let { folders = it }
     }
 
-    LpSheet(onDismiss = onDismiss, title = "新增视频") {
+    LpSheet(onDismiss = onDismiss, title = null) {
         Column {
-            when {
-                task == null && localDoneLine == null -> {
+            Row(Modifier.fillMaxWidth()) {
+                LpPill(
+                    text = "新增视频",
+                    selected = tab == AddSheetTab.Add,
+                    onClick = { AddVideoTask.selectTab(AddSheetTab.Add) },
+                )
+                Spacer(Modifier.width(Sp.x8))
+                LpPill(
+                    text = when (task?.phase) {
+                        AddTaskPhase.Working -> "入库中"
+                        AddTaskPhase.Done -> "入库完成"
+                        AddTaskPhase.Failed -> "入库失败"
+                        null -> "入库"
+                    },
+                    selected = tab == AddSheetTab.Ingest,
+                    onClick = { AddVideoTask.selectTab(AddSheetTab.Ingest) },
+                )
+            }
+            Spacer(Modifier.height(Sp.x16))
+            when (tab) {
+                AddSheetTab.Add -> {
                     LpField(
                         value = text,
                         onChange = { text = it; errorLine = null },
@@ -169,9 +195,10 @@ fun AddVideoSheet(onDismiss: () -> Unit) {
                             if (submitting) return@LpButton
                             submitting = true
                             errorLine = null
+                            val path = savePath
                             scope.launch {
                                 runCatching {
-                                    app.call("library.addVideo", args("link" to d.link, "path" to savePath))
+                                    app.call("library.addVideo", args("link" to d.link, "path" to path))
                                 }.onSuccess { res ->
                                     submitting = false
                                     val o = res.obj()
@@ -185,8 +212,11 @@ fun AddVideoSheet(onDismiss: () -> Unit) {
                                     if (j.isBlank()) {
                                         localDoneLine = "$line。刷新首页即可看到。"
                                     } else {
-                                        AddVideoTask.start(app, j, line)
+                                        localDoneLine = null
+                                        AddVideoTask.start(app, j, line, path)
                                     }
+                                    text = ""
+                                    AddVideoTask.selectTab(AddSheetTab.Ingest)
                                 }.onFailure {
                                     submitting = false
                                     // 含「此构建未注入新增令牌,新增功能不可用」等核心层原话
@@ -201,31 +231,76 @@ fun AddVideoSheet(onDismiss: () -> Unit) {
                     )
                 }
 
-                else -> {
-                    Dim2(task?.statusLine ?: localDoneLine ?: "处理中…")
-                    if (task?.phase == AddTaskPhase.Working) {
-                        Spacer(Modifier.height(Sp.x8))
-                        Dim2("可以关掉这个弹窗,任务会在服务器继续处理;入库后刷新首页即可看到。")
-                    }
-                    Spacer(Modifier.height(Sp.x16))
-                    Row(Modifier.fillMaxWidth()) {
-                        if (task?.phase == AddTaskPhase.Failed) {
-                            LpButton(
-                                text = "换个链接重试",
-                                onClick = {
-                                    AddVideoTask.clear()
-                                    localDoneLine = null
-                                },
-                                m = Modifier.weight(1f),
-                                kind = BtnKind.Secondary,
-                            )
-                            Spacer(Modifier.width(Sp.x10))
-                        }
+                AddSheetTab.Ingest -> {
+                    val t = task
+                    if (t == null && localDoneLine == null) {
+                        Dim2("暂无入库任务。在「新增视频」页提交链接后,这里显示入库进度。")
+                        Spacer(Modifier.height(Sp.x16))
                         LpButton(
-                            text = "关闭",
-                            onClick = onDismiss,
-                            m = Modifier.weight(1f),
+                            text = "去新增视频",
+                            onClick = { AddVideoTask.selectTab(AddSheetTab.Add) },
+                            m = Modifier.fillMaxWidth(),
                         )
+                    } else {
+                        Text(
+                            when (t?.phase) {
+                                AddTaskPhase.Working -> "入库中"
+                                AddTaskPhase.Done -> "入库完成"
+                                AddTaskPhase.Failed -> "入库失败"
+                                null -> "入库完成"
+                            },
+                            color = if (t?.phase == AddTaskPhase.Failed) c.bad else c.fg,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Spacer(Modifier.height(Sp.x8))
+                        Dim2(t?.statusLine ?: localDoneLine ?: "处理中…")
+                        if (t != null && t.phase == AddTaskPhase.Working) {
+                            Spacer(Modifier.height(Sp.x12))
+                            val p = t.progress
+                            if (p != null) {
+                                LinearProgressIndicator(
+                                    progress = { p },
+                                    modifier = Modifier.fillMaxWidth().height(4.dp)
+                                        .clip(RoundedCornerShape(2.dp)),
+                                    color = c.gold,
+                                    trackColor = c.s3,
+                                )
+                            } else {
+                                LinearProgressIndicator(
+                                    modifier = Modifier.fillMaxWidth().height(4.dp)
+                                        .clip(RoundedCornerShape(2.dp)),
+                                    color = c.gold,
+                                    trackColor = c.s3,
+                                )
+                            }
+                            Spacer(Modifier.height(Sp.x8))
+                            Dim2("可以关掉这个弹窗,任务会在服务器继续处理;入库后刷新首页即可看到。")
+                        }
+                        val shownPath = t?.savePath?.takeIf { it.isNotBlank() } ?: savePath
+                        Spacer(Modifier.height(Sp.x12))
+                        Dim2("保存到:115$shownPath")
+                        Spacer(Modifier.height(Sp.x16))
+                        Row(Modifier.fillMaxWidth()) {
+                            if (t?.phase == AddTaskPhase.Failed) {
+                                LpButton(
+                                    text = "换个链接重试",
+                                    onClick = {
+                                        AddVideoTask.clear()
+                                        localDoneLine = null
+                                        AddVideoTask.selectTab(AddSheetTab.Add)
+                                    },
+                                    m = Modifier.weight(1f),
+                                    kind = BtnKind.Secondary,
+                                )
+                                Spacer(Modifier.width(Sp.x10))
+                            }
+                            LpButton(
+                                text = "关闭",
+                                onClick = onDismiss,
+                                m = Modifier.weight(1f),
+                            )
+                        }
                     }
                 }
             }

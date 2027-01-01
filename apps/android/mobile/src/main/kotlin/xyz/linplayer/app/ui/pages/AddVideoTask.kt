@@ -50,11 +50,16 @@ import xyz.linplayer.app.ui.theme.Sp
  */
 enum class AddTaskPhase { Working, Done, Failed }
 
+/** 弹窗内页签:新增视频(填链接)/ 入库(任务详情)。 */
+enum class AddSheetTab { Add, Ingest }
+
 data class AddTaskState(
     val phase: AddTaskPhase,
     val statusLine: String,
     /** 0..1 下载进度;入库刮削阶段服务器不给百分比,为 null(不确定动画条)。 */
     val progress: Float? = null,
+    /** 保存路径(115 日产系下),入库页详情展示。 */
+    val savePath: String = "",
 )
 
 object AddVideoTask {
@@ -64,10 +69,18 @@ object AddVideoTask {
     private val _sheetVisible = MutableStateFlow(false)
     val sheetVisible: StateFlow<Boolean> = _sheetVisible.asStateFlow()
 
+    private val _sheetTab = MutableStateFlow(AddSheetTab.Add)
+    val sheetTab: StateFlow<AddSheetTab> = _sheetTab.asStateFlow()
+
     private var pollJob: Job? = null
 
-    fun openSheet() {
+    fun openSheet(tab: AddSheetTab = AddSheetTab.Add) {
+        _sheetTab.value = tab
         _sheetVisible.value = true
+    }
+
+    fun selectTab(tab: AddSheetTab) {
+        _sheetTab.value = tab
     }
 
     fun closeSheet() {
@@ -83,9 +96,9 @@ object AddVideoTask {
     }
 
     /** 提交成功拿到 job 后调用:开始轮询(5 秒一次、上限约 10 分钟)。 */
-    fun start(app: AppState, job: String, initialLine: String) {
+    fun start(app: AppState, job: String, initialLine: String, savePath: String = "") {
         pollJob?.cancel()
-        _state.value = AddTaskState(AddTaskPhase.Working, initialLine)
+        _state.value = AddTaskState(AddTaskPhase.Working, initialLine, savePath = savePath)
         pollJob = app.bg.launch {
             var misses = 0
             repeat(120) {
@@ -98,6 +111,7 @@ object AddVideoTask {
                             AddTaskPhase.Working,
                             "暂时查不到进度,还在重试…(任务在服务器继续处理)",
                             _state.value?.progress,
+                            savePath,
                         )
                     }
                     return@repeat
@@ -114,17 +128,20 @@ object AddVideoTask {
                             AddTaskPhase.Working,
                             "下载中$pct" + if (msg.isNotBlank()) " · $msg" else "",
                             frac,
+                            savePath,
                         )
                     }
                     "ingesting" -> _state.value = AddTaskState(
                         AddTaskPhase.Working,
                         "入库中(刮削整理)" + if (msg.isNotBlank()) " · $msg" else "",
+                        savePath = savePath,
                     )
                     "done" -> {
                         _state.value = AddTaskState(
                             AddTaskPhase.Done,
                             (if (msg.isNotBlank()) "$msg。" else "") + "已入库,刷新首页即可看到。",
                             1f,
+                            savePath,
                         )
                         app.toast("新增视频已入库,刷新首页即可看到", ToastKind.Ok)
                         if (!_sheetVisible.value) _state.value = null
@@ -132,14 +149,14 @@ object AddVideoTask {
                     }
                     "failed" -> {
                         val line = if (msg.isNotBlank()) msg else "处理失败,请换个链接重试"
-                        _state.value = AddTaskState(AddTaskPhase.Failed, line)
+                        _state.value = AddTaskState(AddTaskPhase.Failed, line, savePath = savePath)
                         app.toast("新增视频入库失败:$line", ToastKind.Error)
                         if (!_sheetVisible.value) _state.value = null
                         return@launch
                     }
                     else -> if (msg.isNotBlank()) {
                         _state.value = AddTaskState(
-                            AddTaskPhase.Working, msg, _state.value?.progress,
+                            AddTaskPhase.Working, msg, _state.value?.progress, savePath,
                         )
                     }
                 }
@@ -149,6 +166,7 @@ object AddVideoTask {
                     AddTaskPhase.Working,
                     "还在处理中(已等约 10 分钟),可先关闭,稍后刷新首页查看是否入库。",
                     _state.value?.progress,
+                    savePath,
                 )
             }
         }
@@ -173,7 +191,7 @@ fun AddVideoHost() {
                 Modifier
                     .fillMaxWidth()
                     .padding(horizontal = Sp.x16)
-                    .clickable { AddVideoTask.openSheet() },
+                    .clickable { AddVideoTask.openSheet(AddSheetTab.Ingest) },
             ) {
                 Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
                 Spacer(Modifier.height(Sp.x8))
