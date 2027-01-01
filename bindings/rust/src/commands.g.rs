@@ -412,6 +412,7 @@ pub const ALL_COMMANDS: &[&str] = &[
     "library.deleteVideo",
     "library.addVideo",
     "library.addVideoStatus",
+    "library.addFolders",
 ];
 
 /// 核心层命令的类型化包装。**生成的,不要手写。**
@@ -1616,7 +1617,7 @@ pub trait LinPlayerCommands {
         self.call("clouddrive.setSpace", args)
     }
 
-    // ---- 在线字幕 · subtitles.* (15 条) ----
+    // ---- 在线字幕 · subtitles.* (16 条) ----
     fn subtitles_search(&self, args: Value) -> Result<Value, Self::Error> {
         self.call("subtitles.search", args)
     }
@@ -1661,5 +1662,8 @@ pub trait LinPlayerCommands {
     }
     fn library_add_video_status(&self, args: Value) -> Result<Value, Self::Error> {
         self.call("library.addVideoStatus", args)
+    }
+    fn library_add_folders(&self, args: Value) -> Result<Value, Self::Error> {
+        self.call("library.addFolders", args)
     }
 }

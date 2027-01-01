@@ -432,6 +432,7 @@ object LinPlayerCommandNames {
         "library.deleteVideo",
         "library.addVideo",
         "library.addVideoStatus",
+        "library.addFolders",
     )
 }
 
@@ -1239,7 +1240,7 @@ suspend fun LinPlayerCommands.clouddriveListSpaces(args: Map<String, Any?>? = nu
 suspend fun LinPlayerCommands.clouddriveSetSpace(args: Map<String, Any?>? = null): JsonElement =
     call("clouddrive.setSpace", args)
 
-// ---- 在线字幕 · subtitles.* (15 条) ----
+// ---- 在线字幕 · subtitles.* (16 条) ----
 suspend fun LinPlayerCommands.subtitlesSearch(args: Map<String, Any?>? = null): JsonElement =
     call("subtitles.search", args)
 suspend fun LinPlayerCommands.subtitlesExpand(args: Map<String, Any?>? = null): JsonElement =
@@ -1270,3 +1271,5 @@ suspend fun LinPlayerCommands.libraryAddVideo(args: Map<String, Any?>? = null): 
     call("library.addVideo", args)
 suspend fun LinPlayerCommands.libraryAddVideoStatus(args: Map<String, Any?>? = null): JsonElement =
     call("library.addVideoStatus", args)
+suspend fun LinPlayerCommands.libraryAddFolders(args: Map<String, Any?>? = null): JsonElement =
+    call("library.addFolders", args)

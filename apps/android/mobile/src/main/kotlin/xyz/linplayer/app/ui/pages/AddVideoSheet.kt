@@ -2,12 +2,14 @@ package xyz.linplayer.app.ui.pages
 
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -24,6 +26,7 @@ import kotlinx.coroutines.launch
 import xyz.linplayer.app.core.CoreException
 import xyz.linplayer.app.data.LocalApp
 import xyz.linplayer.app.data.ToastKind
+import xyz.linplayer.app.data.arr
 import xyz.linplayer.app.data.dbl
 import xyz.linplayer.app.data.obj
 import xyz.linplayer.app.data.str
@@ -45,12 +48,16 @@ import xyz.linplayer.app.ui.theme.Sp
 
 private enum class AddPhase { Edit, Working, Done, Failed }
 
-private data class DetectedLink(val kind: String, val link: String) // kind: magnet / share
+private data class DetectedLink(val kind: String, val link: String) // kind: magnet / ed2k / share
 
 private val magnetInText = Regex("""magnet:\?[^\s"'<>，。；]+""", RegexOption.IGNORE_CASE)
 private val magnetHash = Regex("""xt=urn:btih:[a-z0-9]{32,40}""", RegexOption.IGNORE_CASE)
 private val share115InText = Regex(
     """(?:https?://)?(?:www\.)?(?:(?:115\.com|115cdn\.com|anxia\.com)/s/|share\.115\.com/)[A-Za-z0-9_-]+(?:\?[^\s"'<>，。；]*)?""",
+    RegexOption.IGNORE_CASE,
+)
+private val ed2kInText = Regex(
+    """ed2k://\|file\|[^|\s]+\|\d+\|[a-fA-F0-9]{32}\|(?:/[^\s"'<>，。；]*)?""",
     RegexOption.IGNORE_CASE,
 )
 private val extractCode = Regex("""(?:提取码|访问码|密码)[:：\s]*([A-Za-z0-9]{4,8})""")
@@ -60,6 +67,7 @@ private fun detectLink(text: String): DetectedLink? {
     magnetInText.find(text)?.value?.trimEnd('.', ',', ')', ']', '。')?.let { m ->
         if (magnetHash.containsMatchIn(m)) return DetectedLink("magnet", m)
     }
+    ed2kInText.find(text)?.value?.let { return DetectedLink("ed2k", it) }
     share115InText.find(text)?.value?.trimEnd('.', ',', ')', ']', '。')?.let { s ->
         var link = if (s.contains("://")) s else "https://$s"
         if (!link.contains("password=", ignoreCase = true)) {
@@ -93,6 +101,13 @@ fun AddVideoSheet(onDismiss: () -> Unit) {
     var errorLine by remember { mutableStateOf<String?>(null) }
 
     val detected = remember(text) { detectLink(text) }
+    var folders by remember { mutableStateOf(listOf("/日产系", "/日产系/精品4K")) }
+    var savePath by remember { mutableStateOf("/日产系") }
+    LaunchedEffect(Unit) {
+        runCatching { app.call("library.addFolders", args()) }.getOrNull()?.obj()
+            ?.get("folders").arr().mapNotNull { it.obj()?.str("path") }
+            .takeIf { it.isNotEmpty() }?.let { folders = it }
+    }
 
     // 轮询进度:5 秒一次、上限 120 次(约 10 分钟);弹窗关闭即取消。
     LaunchedEffect(job) {
@@ -142,7 +157,7 @@ fun AddVideoSheet(onDismiss: () -> Unit) {
                     LpField(
                         value = text,
                         onChange = { text = it; errorLine = null },
-                        placeholder = "粘贴磁力链接或 115 分享链接",
+                        placeholder = "粘贴磁力、ed2k 链接或 115 分享链接",
                         lines = 3,
                     )
                     Spacer(Modifier.height(Sp.x10))
@@ -162,12 +177,28 @@ fun AddVideoSheet(onDismiss: () -> Unit) {
                         )
                     }
                     Spacer(Modifier.height(Sp.x10))
+                    Dim2("保存到")
+                    Spacer(Modifier.height(Sp.x8))
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    ) {
+                        folders.forEach { f ->
+                            LpPill(
+                                text = if (f == "/日产系") "日产系根目录" else f.removePrefix("/日产系/"),
+                                selected = savePath == f,
+                                onClick = { savePath = f },
+                            )
+                            Spacer(Modifier.width(Sp.x8))
+                        }
+                    }
+                    Spacer(Modifier.height(Sp.x10))
                     Dim2(
                         when {
                             detected?.kind == "magnet" -> "已识别:磁力链接,将提交 115 离线下载,完成后自动刮削入库。"
+                            detected?.kind == "ed2k" -> "已识别:ed2k 链接,将提交 115 离线下载,完成后自动刮削入库。"
                             detected?.kind == "share" -> "已识别:115 分享链接,将转存到网盘并自动刮削入库。"
-                            text.isBlank() -> "支持磁力链接与 115 分享链接(可整段粘贴分享文案)。"
-                            else -> "无法识别,请粘贴磁力链接或 115 分享链接。"
+                            text.isBlank() -> "支持磁力、ed2k 链接与 115 分享链接(可整段粘贴分享文案)。"
+                            else -> "无法识别,请粘贴磁力、ed2k 链接或 115 分享链接。"
                         },
                     )
                     if (errorLine != null) {
@@ -184,7 +215,7 @@ fun AddVideoSheet(onDismiss: () -> Unit) {
                             errorLine = null
                             scope.launch {
                                 runCatching {
-                                    app.call("library.addVideo", args("link" to d.link))
+                                    app.call("library.addVideo", args("link" to d.link, "path" to savePath))
                                 }.onSuccess { res ->
                                     submitting = false
                                     val o = res.obj()

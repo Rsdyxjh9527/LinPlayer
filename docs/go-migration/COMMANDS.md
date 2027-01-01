@@ -528,6 +528,7 @@
 | [x] | `subtitles.recall` | **新增** | `key` | `RecallResponse` | ✅ |
 | [x] | `subtitles.forgetMemory` | **新增** | `key, is_secondary` | `{ok}` | ✅ |
 | [x] | `library.deleteVideo` | **新增** | `code, is4k` | `{ok, code, is4k, path, removed}` |
-| [x] | `library.addVideo` | **新增** | `link` | `{ok, type, status, message, job}` |
+| [x] | `library.addVideo` | **新增** | `link, path?` | `{ok, type, status, message, job}` |
 | [x] | `library.addVideoStatus` | **新增** | `job` | `{ok, status, message, progress?}` |
+| [x] | `library.addFolders` | **新增** |  | `{ok, folders[]}` |
 <!-- END GENERATED -->

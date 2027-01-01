@@ -15,6 +15,7 @@ func RegisterCommands() {
 	bus.Register("library.deleteVideo", cmdDeleteVideo)
 	bus.Register("library.addVideo", cmdAddVideo)
 	bus.Register("library.addVideoStatus", cmdAddVideoStatus)
+	bus.Register("library.addFolders", cmdAddFolders)
 }
 
 type deleteRequest struct {
