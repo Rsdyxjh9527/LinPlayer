@@ -984,7 +984,7 @@ fun LocalPosterWallPage(nav: NavController) {
                 Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(Sp.x14),
+                verticalArrangement = Arrangement.spacedBy(Sp.x12),
             ) {
                 FilterFacetSection(
                     title = "演员",
