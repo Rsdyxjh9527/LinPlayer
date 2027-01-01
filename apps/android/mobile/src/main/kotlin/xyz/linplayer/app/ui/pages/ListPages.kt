@@ -43,6 +43,8 @@ import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.toRoute
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import xyz.linplayer.app.data.Block
@@ -52,14 +54,12 @@ import xyz.linplayer.app.data.Page
 import xyz.linplayer.app.data.ToastKind
 import xyz.linplayer.app.data.View
 import xyz.linplayer.app.data.arr
-import xyz.linplayer.app.data.args
 import xyz.linplayer.app.data.block
 import xyz.linplayer.app.data.bool
 import xyz.linplayer.app.data.keepState
 import xyz.linplayer.app.data.long
 import xyz.linplayer.app.data.obj
 import xyz.linplayer.app.data.str
-import xyz.linplayer.app.data.valueOrNull
 import xyz.linplayer.app.data.strList
 import xyz.linplayer.app.ui.Route
 import xyz.linplayer.app.ui.components.BlockBox
@@ -907,7 +907,7 @@ fun LibrariesPage(nav: NavController) {
         val v = app.block("emby.views").map { View.list(it) }
         block = v
         // 合集封面自己拼(见 LibraryCover):每库多取候选去重补齐,限并发别一口气打满服务器
-        val sem = kotlinx.coroutines.sync.Semaphore(6)
+        val sem = Semaphore(6)
         v.valueOrNull?.forEach { view ->
             launch {
                 sem.withPermit {
