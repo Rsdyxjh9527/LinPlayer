@@ -97,7 +97,7 @@ fun PlayerPage(nav: NavController, entry: NavBackStackEntry) {
     var activeItemId by remember(route.itemId) { mutableStateOf(route.itemId) }
     var activeTitle by remember(route.itemId) { mutableStateOf(route.title) }
 
-    // 当前画质标签(顶栏标题旁):判定与详情页同一套 qualityLabel——
+    // 当前画质标签(底部控制栏字幕旁):判定与详情页同一套 qualityLabel——
     // 路径含「精品4K」为 4K(按番号搜当前条目路径),其次媒体流高度分档。
     // 番号条目拿不到路径时 STRM 高度是桩数据不可信,只认标题里的 4K,
     // 认不出就不显示,免得把 4K 误标成 1080P。

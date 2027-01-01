@@ -140,19 +140,6 @@ internal fun Osd(
             ) {
                 LpIconButton(LpIcons.back, "返回", size = 18, tint = Color.White, onClick = onBack)
                 Marquee(title, Modifier.weight(1f, fill = false).padding(end = Sp.x4))
-                if (!qualityTag.isNullOrBlank()) {
-                    Text(
-                        qualityTag,
-                        color = Color.White.copy(alpha = 0.92f),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(R.pill))
-                            .background(Color.White.copy(alpha = 0.16f))
-                            .padding(horizontal = Sp.x6, vertical = 2.dp),
-                    )
-                }
             }
 
             Column(
@@ -287,6 +274,19 @@ internal fun Osd(
                     if (hasEpisodes) OsdAction("选集") { onPanel("episodes") }
                     OsdAction("音频") { onPanel("audio") }
                     OsdAction("字幕") { onPanel("subtitle") }
+                    if (!qualityTag.isNullOrBlank()) {
+                        Text(
+                            qualityTag,
+                            color = Color.White.copy(alpha = 0.92f),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(R.pill))
+                                .background(Color.White.copy(alpha = 0.16f))
+                                .padding(horizontal = Sp.x6, vertical = 2.dp),
+                        )
+                    }
                     pluginPanels.forEach { p ->
                         OsdAction(
                             label = p.title.ifBlank { p.target },
