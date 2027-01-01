@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -184,6 +185,22 @@ fun LocalPosterWallPage(nav: NavController) {
     var sortIndex by rememberSaveable(serverId) { mutableIntStateOf(0) }
     val activeSort = WALL_SORTS.getOrElse(sortIndex) { WALL_SORTS[0] }
 
+    // 番号库筛选分面与选中项（分类文件夹 / 演员 / 标签 / 片商，单选）
+    var facetCategories by remember(serverId) { mutableStateOf<List<String>>(emptyList()) }
+    var facetPeople by remember(serverId) { mutableStateOf<List<String>>(emptyList()) }
+    var facetTags by remember(serverId) { mutableStateOf<List<String>>(emptyList()) }
+    var facetStudios by remember(serverId) { mutableStateOf<List<String>>(emptyList()) }
+    var selCategory by rememberSaveable(serverId) { mutableStateOf<String?>(null) }
+    var selPerson by rememberSaveable(serverId) { mutableStateOf<String?>(null) }
+    var selTag by rememberSaveable(serverId) { mutableStateOf<String?>(null) }
+    var selStudio by rememberSaveable(serverId) { mutableStateOf<String?>(null) }
+    var showFilterSheet by remember { mutableStateOf(false) }
+    val activeFilterCount = listOf(selPerson, selTag, selStudio).count { it != null }
+    val filterKey = listOf(selCategory, selPerson, selTag, selStudio).joinToString("|") { it.orEmpty() }
+
+    // 网盘登录失效（进墙探一次根目录 + 扫描报错识别），横幅引导重登
+    var loginExpired by remember(serverId) { mutableStateOf(false) }
+
     var reload by remember { mutableIntStateOf(0) }
     var refreshing by remember { mutableStateOf(false) }
 
@@ -194,9 +211,9 @@ fun LocalPosterWallPage(nav: NavController) {
 
     // 海报墙数据
     var heroItems by remember(serverId) { mutableStateOf<List<Item>>(emptyList()) }
-    var wallItems by remember(serverId, category, sortIndex) { mutableStateOf<List<Item>>(emptyList()) }
-    var wallTotal by remember(serverId, category, sortIndex) { mutableStateOf<Long?>(null) }
-    var wallState by remember(serverId, category, sortIndex) { mutableStateOf<Block<Unit>>(Block.Loading) }
+    var wallItems by remember(serverId, category, sortIndex, filterKey) { mutableStateOf<List<Item>>(emptyList()) }
+    var wallTotal by remember(serverId, category, sortIndex, filterKey) { mutableStateOf<Long?>(null) }
+    var wallState by remember(serverId, category, sortIndex, filterKey) { mutableStateOf<Block<Unit>>(Block.Loading) }
     var loadingMore by remember { mutableStateOf(false) }
 
     // 未识别数据
@@ -297,6 +314,37 @@ fun LocalPosterWallPage(nav: NavController) {
         }
     }
 
+    // 筛选分面（分类/演员/标签/片商）
+    LaunchedEffect(serverId, reload) {
+        if (serverId.isBlank()) return@LaunchedEffect
+        val f = runCatching {
+            app.call("emby.getFilters", args("parent_id" to "localmedia:movies")).obj()
+        }.getOrNull() ?: return@LaunchedEffect
+        facetCategories = f.strList("categories")
+        facetPeople = f.strList("people")
+        facetTags = f.strList("tags")
+        facetStudios = f.strList("studios")
+    }
+
+    // 网盘登录探活：进墙探一次根目录，E_AUTH 即横幅引导重登（本地源不探）
+    LaunchedEffect(serverId) {
+        if (serverId.isBlank() || !isCloud) return@LaunchedEffect
+        runCatching {
+            app.call("source.listDir", args("server_id" to serverId))
+        }.onSuccess {
+            loginExpired = false
+        }.onFailure { e ->
+            if ((e as? CoreException)?.code == "E_AUTH") loginExpired = true
+        }
+    }
+    // 扫描因登录失效报错/暂停时同样亮横幅
+    LaunchedEffect(scanSnap.state, scanSnap.error) {
+        val err = scanSnap.error
+        if (err.contains("登录已失效") || err.contains("认证已失效") || err.contains("重新登录")) {
+            loginExpired = true
+        }
+    }
+
     // 拉取 Hero 精选 & 未识别计数
     LaunchedEffect(serverId, reload) {
         if (serverId.isBlank()) return@LaunchedEffect
@@ -373,6 +421,10 @@ fun LocalPosterWallPage(nav: NavController) {
             put("limit", WALL_PAGE_SIZE)
             put("sort_by", activeSort.second)
             put("sort_order", if (activeSort.second == "SortName") "Ascending" else "Descending")
+            selCategory?.let { put("categories", jsonArrayOf(listOf(it))) }
+            selPerson?.let { put("people", jsonArrayOf(listOf(it))) }
+            selTag?.let { put("tags", jsonArrayOf(listOf(it))) }
+            selStudio?.let { put("studios", jsonArrayOf(listOf(it))) }
         }
         val a = args("parent_id" to category.id, "query" to args(*q.toList().toTypedArray()))
         when (val r = app.block("emby.listItemsPage", a)) {
@@ -388,7 +440,7 @@ fun LocalPosterWallPage(nav: NavController) {
         refreshing = false
     }
 
-    LaunchedEffect(serverId, category, sortIndex, reload) {
+    LaunchedEffect(serverId, category, sortIndex, filterKey, reload) {
         if (wallItems.isEmpty()) wallState = Block.Loading
         fetchWallPage(0)
     }
@@ -497,6 +549,35 @@ fun LocalPosterWallPage(nav: NavController) {
             )
         }
 
+        // ─── 网盘登录失效横幅 ───
+        if (loginExpired) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = Sp.x16, vertical = Sp.x8)
+                    .clip(RoundedCornerShape(LpRadius.card))
+                    .background(c.badDim)
+                    .border(Dim.hairline, c.bad.copy(alpha = 0.45f), RoundedCornerShape(LpRadius.card))
+                    .padding(horizontal = Sp.x12, vertical = Sp.x10),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Sp.x10),
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "${sourceKindLabel(sourceKind)} 登录已失效",
+                        color = c.fg,
+                        style = Lp.type.meta.copy(fontWeight = FontWeight.SemiBold),
+                    )
+                    Dim3("海报墙是本地缓存，播放和扫描要重新登录后才行。重登同一账号，刮削库不会丢。", maxLines = 3)
+                }
+                LpButton(
+                    text = "重新登录",
+                    onClick = { nav.navigate(Route.AddCloudDrive) },
+                    kind = BtnKind.Secondary,
+                )
+            }
+        }
+
         // ─── 主体：海报墙 vs 文件夹视图 ───
         if (viewMode == "folder") {
             InlineFolderBrowser(
@@ -505,6 +586,8 @@ fun LocalPosterWallPage(nav: NavController) {
                 bottomClearance = tabClearance,
                 onPlayFile = { id, name -> nav.navigate(Route.Player(id, name)) },
                 onOpenScrapeConfig = { showScrapeConfig = true },
+                onRelogin = { nav.navigate(Route.AddCloudDrive) },
+                onAuthExpired = { loginExpired = true },
             )
         } else {
             val refreshState = rememberPullToRefreshState()
@@ -559,7 +642,7 @@ fun LocalPosterWallPage(nav: NavController) {
                     ) {
                         // 1. 沉浸式 Hero 轮播卡片
                         if (heroItems.isNotEmpty() && category != PosterWallCategory.UNMATCHED) {
-                            item(key = "hero-carousel", span = { GridItemSpan(3) }) {
+                            item(key = "hero-carousel", span = { GridItemSpan(maxLineSpan) }) {
                                 CinemaHeroCarousel(
                                     items = heroItems,
                                     onPlay = playItem,
@@ -569,7 +652,7 @@ fun LocalPosterWallPage(nav: NavController) {
                         }
 
                         // 2. 分类筛选 Pill Chips + 排序切换
-                        item(key = "filter-bar", span = { GridItemSpan(3) }) {
+                        item(key = "filter-bar", span = { GridItemSpan(maxLineSpan) }) {
                             Column(verticalArrangement = Arrangement.spacedBy(Sp.x8)) {
                                 Row(
                                     modifier = Modifier
@@ -592,6 +675,34 @@ fun LocalPosterWallPage(nav: NavController) {
                                     }
                                 }
 
+                                // 分类文件夹 chips（番号库：日产系一级文件夹）
+                                if (facetCategories.isNotEmpty() &&
+                                    category != PosterWallCategory.UNMATCHED &&
+                                    category != PosterWallCategory.LATEST &&
+                                    category != PosterWallCategory.TV
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(Sp.x8),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        LpPill(
+                                            text = "全部分类",
+                                            selected = selCategory == null,
+                                            onClick = { selCategory = null },
+                                        )
+                                        facetCategories.forEach { cat ->
+                                            LpPill(
+                                                text = cat,
+                                                selected = selCategory == cat,
+                                                onClick = { selCategory = if (selCategory == cat) null else cat },
+                                            )
+                                        }
+                                    }
+                                }
+
                                 if (category != PosterWallCategory.UNMATCHED && category != PosterWallCategory.LATEST) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
@@ -600,11 +711,44 @@ fun LocalPosterWallPage(nav: NavController) {
                                     ) {
                                         val countLabel = wallTotal?.let { "共 $it 部" }
                                             ?: if (wallItems.isNotEmpty()) "${wallItems.size} 部" else ""
-                                        Text(
-                                            text = countLabel,
-                                            color = c.fg3,
-                                            style = Lp.type.meta,
-                                        )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(Sp.x8),
+                                        ) {
+                                            Text(
+                                                text = countLabel,
+                                                color = c.fg3,
+                                                style = Lp.type.meta,
+                                            )
+                                            if (facetPeople.isNotEmpty() || facetTags.isNotEmpty() ||
+                                                facetStudios.isNotEmpty()
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(LpRadius.pill))
+                                                        .background(if (activeFilterCount > 0) c.goldDim else c.s2)
+                                                        .border(
+                                                            Dim.hairline,
+                                                            if (activeFilterCount > 0) c.gold.copy(alpha = 0.45f) else c.line,
+                                                            RoundedCornerShape(LpRadius.pill),
+                                                        )
+                                                        .clickable { showFilterSheet = true }
+                                                        .padding(horizontal = Sp.x10, vertical = Sp.x6),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(Sp.x4),
+                                                ) {
+                                                    Text(
+                                                        text = if (activeFilterCount > 0) {
+                                                            "筛选 $activeFilterCount"
+                                                        } else {
+                                                            "筛选"
+                                                        },
+                                                        color = if (activeFilterCount > 0) c.gold else c.fg2,
+                                                        style = Lp.type.meta.copy(fontWeight = FontWeight.Medium),
+                                                    )
+                                                }
+                                            }
+                                        }
                                         Row(
                                             modifier = Modifier
                                                 .clip(RoundedCornerShape(LpRadius.pill))
@@ -631,12 +775,12 @@ fun LocalPosterWallPage(nav: NavController) {
                         if (category == PosterWallCategory.UNMATCHED) {
                             when {
                                 unmatchedLoading -> {
-                                    items(6, span = { GridItemSpan(3) }) {
+                                    items(6, span = { GridItemSpan(maxLineSpan) }) {
                                         Skeleton(Modifier.fillMaxWidth().height(64.dp), LpRadius.card)
                                     }
                                 }
                                 unmatchedItems.isEmpty() -> {
-                                    item(key = "unmatched-empty", span = { GridItemSpan(3) }) {
+                                    item(key = "unmatched-empty", span = { GridItemSpan(maxLineSpan) }) {
                                         Box(
                                             Modifier.fillMaxWidth().padding(vertical = 32.dp),
                                             contentAlignment = Alignment.Center,
@@ -649,7 +793,7 @@ fun LocalPosterWallPage(nav: NavController) {
                                     items(
                                         items = unmatchedItems,
                                         key = { "um:${it.fileId}" },
-                                        span = { GridItemSpan(3) },
+                                        span = { GridItemSpan(maxLineSpan) },
                                     ) { entry ->
                                         UnmatchedFileCard(
                                             entry = entry,
@@ -677,13 +821,13 @@ fun LocalPosterWallPage(nav: NavController) {
                                     }
                                 }
                                 is Block.Fail -> {
-                                    item(key = "wall-error", span = { GridItemSpan(3) }) {
+                                    item(key = "wall-error", span = { GridItemSpan(maxLineSpan) }) {
                                         ErrorState(st.message, onRetry = { reload++ })
                                     }
                                 }
                                 is Block.Ok -> {
                                     if (wallItems.isEmpty()) {
-                                        item(key = "wall-cat-empty", span = { GridItemSpan(3) }) {
+                                        item(key = "wall-cat-empty", span = { GridItemSpan(maxLineSpan) }) {
                                             Column(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
@@ -691,12 +835,31 @@ fun LocalPosterWallPage(nav: NavController) {
                                                 horizontalAlignment = Alignment.CenterHorizontally,
                                                 verticalArrangement = Arrangement.spacedBy(Sp.x10),
                                             ) {
-                                                Dim3("「${category.label}」分类下暂无影片")
-                                                LpButton(
-                                                    text = "立即扫描",
-                                                    onClick = startScanNow,
-                                                    kind = BtnKind.Secondary,
+                                                Dim3(
+                                                    if (selCategory != null || activeFilterCount > 0) {
+                                                        "当前筛选下暂无影片"
+                                                    } else {
+                                                        "「${category.label}」分类下暂无影片"
+                                                    },
                                                 )
+                                                if (selCategory != null || activeFilterCount > 0) {
+                                                    LpButton(
+                                                        text = "清除筛选",
+                                                        onClick = {
+                                                            selCategory = null
+                                                            selPerson = null
+                                                            selTag = null
+                                                            selStudio = null
+                                                        },
+                                                        kind = BtnKind.Secondary,
+                                                    )
+                                                } else {
+                                                    LpButton(
+                                                        text = "立即扫描",
+                                                        onClick = startScanNow,
+                                                        kind = BtnKind.Secondary,
+                                                    )
+                                                }
                                             }
                                         }
                                     } else {
@@ -707,7 +870,7 @@ fun LocalPosterWallPage(nav: NavController) {
                                             )
                                         }
                                         if (loadingMore) {
-                                            item(key = "wall-more", span = { GridItemSpan(3) }) {
+                                            item(key = "wall-more", span = { GridItemSpan(maxLineSpan) }) {
                                                 Box(
                                                     Modifier.fillMaxWidth().padding(vertical = Sp.x12),
                                                     contentAlignment = Alignment.Center,
@@ -814,6 +977,55 @@ fun LocalPosterWallPage(nav: NavController) {
         }
     }
 
+    // ─── 抽屉：演员 / 标签 / 片商筛选 ───
+    if (showFilterSheet) {
+        LpSheet(onDismiss = { showFilterSheet = false }, title = "筛选") {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(Sp.x14),
+            ) {
+                FilterFacetSection(
+                    title = "演员",
+                    options = facetPeople,
+                    selected = selPerson,
+                    onPick = { selPerson = it },
+                )
+                FilterFacetSection(
+                    title = "标签",
+                    options = facetTags,
+                    selected = selTag,
+                    onPick = { selTag = it },
+                )
+                FilterFacetSection(
+                    title = "片商",
+                    options = facetStudios,
+                    selected = selStudio,
+                    onPick = { selStudio = it },
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(Sp.x10)) {
+                    LpButton(
+                        text = "清除全部",
+                        onClick = {
+                            selPerson = null
+                            selTag = null
+                            selStudio = null
+                        },
+                        m = Modifier.weight(1f),
+                        kind = BtnKind.Secondary,
+                    )
+                    LpButton(
+                        text = "完成",
+                        onClick = { showFilterSheet = false },
+                        m = Modifier.weight(1f),
+                    )
+                }
+                Spacer(Modifier.height(Sp.x8))
+            }
+        }
+    }
+
     // ─── 抽屉：刮削目录配置 ───
     if (showScrapeConfig && serverId.isNotBlank()) {
         SourceScrapeConfigSheet(
@@ -836,6 +1048,45 @@ fun LocalPosterWallPage(nav: NavController) {
                 reload++
             },
         )
+    }
+}
+
+/** 筛选抽屉里的一组分面：横滑 chips 单选，再点已选的取消。 */
+@Composable
+private fun FilterFacetSection(
+    title: String,
+    options: List<String>,
+    selected: String?,
+    onPick: (String?) -> Unit,
+) {
+    val c = Lp.colors
+    if (options.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(Sp.x8)) {
+        Text(
+            text = title,
+            color = c.fg,
+            style = Lp.type.meta.copy(fontWeight = FontWeight.SemiBold),
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(Sp.x8),
+        ) {
+            LpPill(
+                text = "全部",
+                selected = selected == null,
+                onClick = { onPick(null) },
+            )
+            // 分面已按频次降序，露前 80 个够用，免得抽屉里塞几百个 chip
+            options.take(80).forEach { opt ->
+                LpPill(
+                    text = opt,
+                    selected = selected == opt,
+                    onClick = { onPick(if (selected == opt) null else opt) },
+                )
+            }
+        }
     }
 }
 
@@ -1669,6 +1920,8 @@ private fun InlineFolderBrowser(
     bottomClearance: androidx.compose.ui.unit.Dp,
     onPlayFile: (id: String, name: String) -> Unit,
     onOpenScrapeConfig: () -> Unit,
+    onRelogin: () -> Unit = {},
+    onAuthExpired: () -> Unit = {},
 ) {
     val app = LocalApp.current
     val c = Lp.colors
@@ -1709,6 +1962,7 @@ private fun InlineFolderBrowser(
             },
             onFailure = { e ->
                 val ce = e as? CoreException
+                if (ce?.code == "E_AUTH") onAuthExpired()
                 Block.Fail(ce?.code ?: "E_INTERNAL", ce?.advice ?: e.message ?: "无法读取目录")
             },
         )
@@ -1746,7 +2000,19 @@ private fun InlineFolderBrowser(
             ) {
                 repeat(7) { Skeleton(Modifier.fillMaxWidth().height(52.dp), LpRadius.card) }
             }
-            is Block.Fail -> ErrorState(st.message, onRetry = { retryTick++ })
+            is Block.Fail -> Column(
+                Modifier.fillMaxSize().padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                ErrorState(st.message, onRetry = { retryTick++ })
+                if (st.code == "E_AUTH") {
+                    Spacer(Modifier.height(Sp.x12))
+                    Dim3("登录已失效，重新登录同一账号即可，刮削库不会丢。")
+                    Spacer(Modifier.height(Sp.x8))
+                    LpButton("重新登录", onRelogin, kind = BtnKind.Secondary)
+                }
+            }
             is Block.Ok -> {
                 if (entries.isEmpty()) {
                     Column(

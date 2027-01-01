@@ -57,10 +57,12 @@ import xyz.linplayer.app.data.Block
 import xyz.linplayer.app.data.Item
 import xyz.linplayer.app.data.LocalApp
 import xyz.linplayer.app.data.ToastKind
+import xyz.linplayer.app.data.arr
 import xyz.linplayer.app.data.block
 import xyz.linplayer.app.data.bool
 import xyz.linplayer.app.data.dbl
 import xyz.linplayer.app.data.long
+import xyz.linplayer.app.data.namedList
 import xyz.linplayer.app.data.obj
 import xyz.linplayer.app.data.str
 import xyz.linplayer.app.data.strList
@@ -71,6 +73,8 @@ import xyz.linplayer.app.ui.components.Dim3
 import xyz.linplayer.app.ui.components.ErrorState
 import xyz.linplayer.app.ui.components.Hairline
 import xyz.linplayer.app.ui.components.LpButton
+import xyz.linplayer.app.ui.components.LpDialog
+import xyz.linplayer.app.ui.components.LpField
 import xyz.linplayer.app.ui.components.LpPill
 import xyz.linplayer.app.ui.components.NetImage
 import xyz.linplayer.app.ui.components.Skeleton
@@ -118,6 +122,10 @@ fun LocalPosterDetailPage(nav: NavController, entry: NavBackStackEntry) {
     var played by remember(currentItemId) { mutableStateOf(false) }
     var expandOverview by remember(currentItemId) { mutableStateOf(false) }
     var showRematch by remember { mutableStateOf(false) }
+    var showRatingEdit by remember(currentItemId) { mutableStateOf(false) }
+    // 评分手改后本地先行显示，不等整页重拉
+    var ratingOverride by remember(currentItemId) { mutableStateOf<Double?>(null) }
+    var manualOverride by remember(currentItemId) { mutableStateOf<Boolean?>(null) }
 
     LaunchedEffect(currentItemId, reload) {
         detail = Block.Loading
@@ -167,9 +175,21 @@ fun LocalPosterDetailPage(nav: NavController, entry: NavBackStackEntry) {
     val originalTitle = d.str("original_title")?.takeIf { it.isNotBlank() && it != title }
     val overview = d.str("overview").orEmpty()
     val year = d.long("year")
-    val rating = d.dbl("rating")
+    val rating = ratingOverride ?: d.dbl("rating")
+    val manualRating = manualOverride ?: d.bool("manual_rating")
     val runtimeSecs = d.dbl("runtime_secs") ?: 0.0
     val genres = d.strList("genres")
+    // 本地番号库字段（Emby 条目为空，整块不画）
+    val code = d.str("code")?.takeIf { it.isNotBlank() }
+    val category = d.str("category")?.takeIf { it.isNotBlank() }
+    val premiereDate = d.str("premiere_date")?.takeIf { it.isNotBlank() }
+    val tags = d.strList("tags")
+    val studios = d.namedList("studios").map { it.first }
+    val people = d?.get("people").arr().mapNotNull { el ->
+        val o = el.obj() ?: return@mapNotNull null
+        val name = o.str("name")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+        Triple(name, o.str("type_").orEmpty(), o.str("image_url")?.takeIf { it.isNotBlank() })
+    }
     val fileName = d.str("file_name")?.takeIf { it.isNotBlank() }
     val backdropUrl = app.detailImageUrl(d, currentItemId, "Backdrop", 720)
     val posterUrl = app.detailImageUrl(d, currentItemId, "Primary", 480)
@@ -317,22 +337,27 @@ fun LocalPosterDetailPage(nav: NavController, entry: NavBackStackEntry) {
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(Sp.x6),
                                     ) {
-                                        if (rating != null && rating > 0.0) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .clip(RoundedCornerShape(LpRadius.pill))
-                                                    .background(c.goldDim)
-                                                    .padding(horizontal = 7.dp, vertical = 2.dp),
-                                            ) {
-                                                Text(
-                                                    text = "★ %.2f".format(rating),
-                                                    color = c.gold,
-                                                    style = Lp.type.meta.copy(fontWeight = FontWeight.Bold),
-                                                )
-                                            }
+                                        // 评分胶囊点开可改（本地库手改分，重刮不覆盖）
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(LpRadius.pill))
+                                                .background(c.goldDim)
+                                                .clickable { showRatingEdit = true }
+                                                .padding(horizontal = 7.dp, vertical = 2.dp),
+                                        ) {
+                                            Text(
+                                                text = if (rating != null && rating > 0.0) {
+                                                    "★ %.2f".format(rating) + if (manualRating) " 手动" else ""
+                                                } else {
+                                                    "☆ 评分"
+                                                },
+                                                color = c.gold,
+                                                style = Lp.type.meta.copy(fontWeight = FontWeight.Bold),
+                                            )
                                         }
-                                        year?.let {
-                                            Text(it.toString(), color = c.fg2, style = Lp.type.meta)
+                                        val dateLabel = premiereDate ?: year?.toString()
+                                        dateLabel?.let {
+                                            Text(it, color = c.fg2, style = Lp.type.meta)
                                         }
                                         if (runtimeSecs > 60) {
                                             val mins = (runtimeSecs / 60).toInt()
@@ -448,6 +473,123 @@ fun LocalPosterDetailPage(nav: NavController, entry: NavBackStackEntry) {
                                     modifier = Modifier.weight(1f),
                                     onClick = { showRematch = true },
                                 )
+                            }
+                        }
+                    }
+
+                    // 2.5 番号信息（本地番号库：番号/分类/片商/标签/演员墙）
+                    if (code != null || category != null || people.isNotEmpty() ||
+                        tags.isNotEmpty() || studios.isNotEmpty()
+                    ) {
+                        item(key = "jav-info") {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = Sp.x16, vertical = Sp.x4)
+                                    .clip(RoundedCornerShape(LpRadius.card))
+                                    .background(c.s1)
+                                    .border(Dim.hairline, c.line, RoundedCornerShape(LpRadius.card))
+                                    .padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(Sp.x10),
+                            ) {
+                                val infoRows = buildList {
+                                    code?.let { add("番号" to it) }
+                                    category?.let { add("分类" to it) }
+                                    premiereDate?.let { add("发行" to it) }
+                                    if (studios.isNotEmpty()) add("片商" to studios.joinToString(" / "))
+                                }
+                                infoRows.forEach { (k, v) ->
+                                    Row(horizontalArrangement = Arrangement.spacedBy(Sp.x12)) {
+                                        Text(
+                                            text = k,
+                                            color = c.fg3,
+                                            style = Lp.type.meta,
+                                            modifier = Modifier.width(36.dp),
+                                        )
+                                        Text(
+                                            text = v,
+                                            color = c.fg,
+                                            style = Lp.type.meta.copy(fontWeight = FontWeight.Medium),
+                                        )
+                                    }
+                                }
+                                val chipTags = (tags + genres).distinct()
+                                if (chipTags.isNotEmpty()) {
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(Sp.x6),
+                                        verticalArrangement = Arrangement.spacedBy(Sp.x6),
+                                    ) {
+                                        chipTags.forEach { t ->
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(LpRadius.pill))
+                                                    .background(c.s2)
+                                                    .border(Dim.hairline, c.line, RoundedCornerShape(LpRadius.pill))
+                                                    .padding(horizontal = 8.dp, vertical = 3.dp),
+                                            ) {
+                                                Text(t, color = c.fg2, style = Lp.type.meta.copy(fontSize = 11.sp))
+                                            }
+                                        }
+                                    }
+                                }
+                                if (people.isNotEmpty()) {
+                                    Text(
+                                        text = "演员",
+                                        color = c.fg,
+                                        style = Lp.type.meta.copy(fontWeight = FontWeight.SemiBold),
+                                    )
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(Sp.x12),
+                                    ) {
+                                        people.forEach { (name, type, imageUrl) ->
+                                            Column(
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.spacedBy(Sp.x4),
+                                                modifier = Modifier.width(56.dp),
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(48.dp)
+                                                        .clip(CircleShape)
+                                                        .background(c.s2),
+                                                    contentAlignment = Alignment.Center,
+                                                ) {
+                                                    if (!imageUrl.isNullOrBlank()) {
+                                                        NetImage(
+                                                            url = imageUrl,
+                                                            desc = name,
+                                                            m = Modifier.fillMaxSize(),
+                                                            scale = ContentScale.Crop,
+                                                        )
+                                                    } else {
+                                                        Text(
+                                                            text = name.take(1),
+                                                            color = c.fg2,
+                                                            style = Lp.type.body.copy(fontWeight = FontWeight.Bold),
+                                                        )
+                                                    }
+                                                }
+                                                Text(
+                                                    text = name,
+                                                    color = c.fg2,
+                                                    style = Lp.type.meta.copy(fontSize = 11.sp),
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                                if (type.equals("Director", ignoreCase = true)) {
+                                                    Text(
+                                                        text = "导演",
+                                                        color = c.fg3,
+                                                        style = Lp.type.meta.copy(fontSize = 10.sp),
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -634,6 +776,16 @@ fun LocalPosterDetailPage(nav: NavController, entry: NavBackStackEntry) {
                                                 )
                                             }
                                         }
+                                        if (isPicked) {
+                                            Text(
+                                                text = "当前",
+                                                color = c.gold,
+                                                style = Lp.type.meta.copy(
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                ),
+                                            )
+                                        }
                                     }
                                 }
                             } else if (fileName != null) {
@@ -694,6 +846,36 @@ fun LocalPosterDetailPage(nav: NavController, entry: NavBackStackEntry) {
                 )
             }
         }
+    }
+
+    if (showRatingEdit) {
+        RatingEditDialog(
+            current = rating,
+            manual = manualRating,
+            onDismiss = { showRatingEdit = false },
+            onSave = { value ->
+                scope.launch {
+                    runCatching {
+                        app.call(
+                            "localmedia.setRating",
+                            args(
+                                "server_id" to serverId,
+                                "item_id" to currentItemId,
+                                "rating" to value,
+                            ),
+                        ).obj()
+                    }.onSuccess { res ->
+                        ratingOverride = res.dbl("rating") ?: value
+                        manualOverride = res.bool("manual_rating")
+                        showRatingEdit = false
+                        app.toast(
+                            if (value > 0) "评分已改为 %.2f".format(value) else "评分已清除",
+                            ToastKind.Ok,
+                        )
+                    }.onFailure { app.report(it) }
+                }
+            },
+        )
     }
 
     if (showRematch && serverId.isNotBlank()) {
@@ -842,5 +1024,85 @@ private fun EpisodeRowCard(
         }
 
         Icon(LpIcons.play, null, Modifier.size(16.dp), tint = c.fg2)
+    }
+}
+
+/** 评分编辑：0–5 两位小数，输入或步进；清除后取消手动标记。 */
+@Composable
+private fun RatingEditDialog(
+    current: Double?,
+    manual: Boolean,
+    onDismiss: () -> Unit,
+    onSave: (Double) -> Unit,
+) {
+    val c = Lp.colors
+    var text by remember {
+        mutableStateOf(
+            if (current != null && current > 0) "%.2f".format(current) else "",
+        )
+    }
+    val parsed = text.trim().toDoubleOrNull()
+    val valid = parsed != null && parsed in 0.0..5.0
+
+    fun step(delta: Double) {
+        val base = parsed ?: 0.0
+        val next = (base + delta).coerceIn(0.0, 5.0)
+        text = "%.2f".format(next)
+    }
+
+    LpDialog(onDismiss = onDismiss, title = "修改评分") {
+        Column(verticalArrangement = Arrangement.spacedBy(Sp.x12)) {
+            Dim3(
+                if (manual) "当前是手动分，重刮和服务器补缺都不会覆盖。"
+                else "改成你自己的分后标记为手动分，重刮不会覆盖。",
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Sp.x8),
+            ) {
+                LpButton(text = "−0.1", onClick = { step(-0.1) }, kind = BtnKind.Secondary)
+                Box(Modifier.weight(1f)) {
+                    LpField(
+                        value = text,
+                        onChange = { text = it.filter { ch -> ch.isDigit() || ch == '.' }.take(5) },
+                        placeholder = "0.00 – 5.00",
+                        error = if (text.isNotBlank() && !valid) "填 0–5 之间的数" else null,
+                    )
+                }
+                LpButton(text = "+0.1", onClick = { step(0.1) }, kind = BtnKind.Secondary)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(Sp.x8)) {
+                listOf(3.0, 3.5, 4.0, 4.5, 5.0).forEach { v ->
+                    LpPill(
+                        text = "%.1f".format(v),
+                        selected = parsed == v,
+                        onClick = { text = "%.2f".format(v) },
+                    )
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(Sp.x10)) {
+                LpButton(
+                    text = "清除评分",
+                    onClick = { onSave(0.0) },
+                    m = Modifier.weight(1f),
+                    kind = BtnKind.Secondary,
+                )
+                LpButton(
+                    text = "保存",
+                    onClick = { if (valid) onSave(parsed!!) },
+                    m = Modifier.weight(1f),
+                    enabled = valid,
+                )
+            }
+            Text(
+                text = "取消",
+                color = c.fg2,
+                style = Lp.type.meta,
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .clickable { onDismiss() }
+                    .padding(Sp.x6),
+            )
+        }
     }
 }

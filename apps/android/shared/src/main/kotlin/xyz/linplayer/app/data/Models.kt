@@ -76,6 +76,11 @@ data class Item(
     val posterUrl: String? = null,
     val backdropUrl: String? = null,
     val logoUrl: String? = null,
+    /** 本地番号库字段（localmedia 后端填充，Emby 为空）。 */
+    val code: String? = null,
+    val category: String? = null,
+    val people: List<String> = emptyList(),
+    val manualRating: Boolean = false,
 ) {
     val isSeries: Boolean get() = type == "Series"
     val isEpisode: Boolean get() = type == "Episode"
@@ -119,6 +124,10 @@ data class Item(
                 posterUrl = o.str("poster_url")?.takeIf { it.isNotBlank() },
                 backdropUrl = o.str("backdrop_url")?.takeIf { it.isNotBlank() },
                 logoUrl = o.str("logo_url")?.takeIf { it.isNotBlank() },
+                code = o.str("code")?.takeIf { it.isNotBlank() },
+                category = o.str("category")?.takeIf { it.isNotBlank() },
+                people = o.strList("people"),
+                manualRating = o.bool("manual_rating"),
             )
         }
 
