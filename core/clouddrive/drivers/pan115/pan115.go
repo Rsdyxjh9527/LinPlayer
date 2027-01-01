@@ -552,7 +552,7 @@ func (d *Driver) resolvePlayChrome(ctx context.Context, c *http.Client, s *sourc
 	key := m115KeyGen()
 	plain, _ := json.Marshal(map[string]string{"pickcode": pickCode})
 	endpoint := fmt.Sprintf("%s/app/chrome/downurl?t=%d", d.ProAPIBase, time.Now().Unix())
-	raw, status, _, err := drv.DoForm(ctx, c, endpoint, url.Values{
+	raw, status, respHdr, err := drv.DoForm(ctx, c, endpoint, url.Values{
 		"data": {m115Encode(plain, key)},
 	}, hdrs)
 	if err != nil {
@@ -606,8 +606,11 @@ func (d *Driver) resolvePlayChrome(ctx context.Context, c *http.Client, s *sourc
 		"User-Agent": ua,
 		"Referer":    "https://115.com/",
 	}
-	if hdrs["Cookie"] != "" {
-		playHeaders["Cookie"] = hdrs["Cookie"]
+	// ★ CDN 还认 downurl 响应下发的 acw_tc 等 cookie（WAF 票据）：
+	// 只带登录 cookie 播放 403（build38 真机）。响应 Set-Cookie 必须
+	// 合并进播放 headers，不能丢。
+	if ck := mergeSetCookies(hdrs["Cookie"], respHdr); ck != "" {
+		playHeaders["Cookie"] = ck
 	}
 	rp := source.Simple(playURL, node.Name, playHeaders)
 	rp.UserAgentOverride = &ua
@@ -617,7 +620,7 @@ func (d *Driver) resolvePlayChrome(ctx context.Context, c *http.Client, s *sourc
 func (d *Driver) resolvePlayWeb(ctx context.Context, c *http.Client, s *source.Server, node drv.FileNode, pickCode string) (*source.ResolvedPlay, int, error) {
 	hdrs := d.headersFor(s)
 	endpoint := fmt.Sprintf("%s/files/download?pickcode=%s", d.WebAPIBase, url.QueryEscape(pickCode))
-	raw, status, _, err := drv.DoJSON(ctx, c, http.MethodGet, endpoint, nil, hdrs)
+	raw, status, respHdr, err := drv.DoJSON(ctx, c, http.MethodGet, endpoint, nil, hdrs)
 	if err != nil {
 		return nil, status, err
 	}
@@ -665,11 +668,39 @@ func (d *Driver) resolvePlayWeb(ctx context.Context, c *http.Client, s *source.S
 		"User-Agent": hdrs["User-Agent"],
 		"Referer":    "https://115.com/",
 	}
-	if hdrs["Cookie"] != "" {
-		playHeaders["Cookie"] = hdrs["Cookie"]
+	if ck := mergeSetCookies(hdrs["Cookie"], respHdr); ck != "" {
+		playHeaders["Cookie"] = ck
 	}
 	ua := hdrs["User-Agent"]
 	rp := source.Simple(playURL, node.Name, playHeaders)
 	rp.UserAgentOverride = &ua
 	return &rp, status, nil
+}
+
+// mergeSetCookies 把取链响应 Set-Cookie（acw_tc 等 CDN 票据）合并进
+// 登录 cookie；同名以响应新值为准。只取 name=value，丢弃属性段。
+func mergeSetCookies(existing string, respHdr http.Header) string {
+	order := []string{}
+	vals := map[string]string{}
+	add := func(pair string) {
+		name, val, ok := strings.Cut(strings.TrimSpace(pair), "=")
+		if !ok || name == "" {
+			return
+		}
+		if _, seen := vals[name]; !seen {
+			order = append(order, name)
+		}
+		vals[name] = val
+	}
+	for _, pair := range strings.Split(existing, ";") {
+		add(pair)
+	}
+	for _, sc := range respHdr.Values("Set-Cookie") {
+		add(strings.SplitN(sc, ";", 2)[0])
+	}
+	parts := make([]string, 0, len(order))
+	for _, name := range order {
+		parts = append(parts, name+"="+vals[name])
+	}
+	return strings.Join(parts, "; ")
 }

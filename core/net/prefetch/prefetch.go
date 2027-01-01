@@ -229,13 +229,13 @@ type origin struct {
 	// 用 LinPlayerPreload 那条道会让服主在日志里把它错认成一次旁路预取。
 	ua string
 	// headers 可选的附加请求头（网盘直链必需的 Cookie / Referer / Authorization 等）。
-	headers map[string]string
-	closed          atomic.Bool
-	stop            notifier
-	client          *http.Client
-	transports      []*http.Transport // 持有 tlspolicy 内部 strict/lax Transport，Close 时统一释放空闲连接
-	onInvalid       ResignFn
-	disk            *diskCache
+	headers    map[string]string
+	closed     atomic.Bool
+	stop       notifier
+	client     *http.Client
+	transports []*http.Transport // 持有 tlspolicy 内部 strict/lax Transport，Close 时统一释放空闲连接
+	onInvalid  ResignFn
+	disk       *diskCache
 
 	// liveMu / liveMap 正在拉取中的分段(段号 -> 载体)。**「边收边吐」的登记处**。
 	liveMu  sync.Mutex
@@ -313,6 +313,9 @@ func start(ctx context.Context, upstreamURL string, threads int, cacheLimit int6
 	}
 	var transports []*http.Transport
 	rt := tlspolicy.TransportWith(func(tr *http.Transport) {
+		// ★ 与取链/API 同一代理口径：115 直链绑取链出口 IP，代理只在
+		// 一边生效就是 CDN 403（build38 真机）。relay 已走 MediaTransport。
+		tr.Proxy = httpx.ProxyFunc
 		transports = append(transports, tr)
 	})
 	o := &origin{

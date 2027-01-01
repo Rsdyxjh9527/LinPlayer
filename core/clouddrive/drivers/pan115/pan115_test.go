@@ -48,6 +48,7 @@ func TestResolvePlayChromeDownurl(t *testing.T) {
 		if r.Form.Get("data") == "" {
 			t.Error("missing encrypted data param")
 		}
+		w.Header().Add("Set-Cookie", "acw_tc=fixture-ticket; Path=/; HttpOnly")
 		fmt.Fprint(w, `{"state":true,"data":"encrypted-fixture"}`)
 	})
 	rp, err := d.ResolvePlay(context.Background(), nil, s, testNode(), "")
@@ -60,8 +61,9 @@ func TestResolvePlayChromeDownurl(t *testing.T) {
 	if rp.UserAgentOverride == nil || !strings.Contains(*rp.UserAgentOverride, "115Browser") {
 		t.Fatalf("UA override not propagated: %+v", rp.UserAgentOverride)
 	}
-	if rp.HTTPHeaders["Cookie"] == "" {
-		t.Fatal("cookie header not propagated")
+	if !strings.Contains(rp.HTTPHeaders["Cookie"], "UID=1_0") ||
+		!strings.Contains(rp.HTTPHeaders["Cookie"], "acw_tc=fixture-ticket") {
+		t.Fatalf("cookie must merge login + downurl Set-Cookie (acw_tc), got %q", rp.HTTPHeaders["Cookie"])
 	}
 }
 
