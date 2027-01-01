@@ -64,6 +64,12 @@ func (f *cloudMediaFS) ListDir(ctx context.Context, serverID, dirID string) ([]l
 	}
 	out := make([]localmedia.FileNode, 0, len(nodes))
 	for _, n := range nodes {
+		// 115 的 pick_code 藏在 Raw 里，取直链必须带；丢弃它播放就只能拿
+		// fid 兜底。桥接时提出来放进 FileNode.PickCode 全程透传。
+		var meta struct {
+			PickCode string `json:"pick_code"`
+		}
+		_ = json.Unmarshal(n.Raw, &meta)
 		out = append(out, localmedia.FileNode{
 			ID:       n.ID,
 			Name:     n.Name,
@@ -73,6 +79,7 @@ func (f *cloudMediaFS) ListDir(ctx context.Context, serverID, dirID string) ([]l
 			ModTime:  n.ModTime,
 			ETag:     n.ETag,
 			ParentID: n.ParentID,
+			PickCode: meta.PickCode,
 		})
 	}
 	return out, nil
@@ -83,6 +90,10 @@ func (f *cloudMediaFS) ResolvePlay(ctx context.Context, serverID string, node lo
 	if err != nil {
 		return nil, err
 	}
+	var raw json.RawMessage
+	if node.PickCode != "" {
+		raw, _ = json.Marshal(map[string]string{"pick_code": node.PickCode})
+	}
 	return f.drv.ResolvePlay(ctx, httpx.Client(), srv, clouddrive.FileNode{
 		ID:       node.ID,
 		Name:     node.Name,
@@ -92,6 +103,7 @@ func (f *cloudMediaFS) ResolvePlay(ctx context.Context, serverID string, node lo
 		ModTime:  node.ModTime,
 		ETag:     node.ETag,
 		ParentID: node.ParentID,
+		Raw:      raw,
 	}, "")
 }
 

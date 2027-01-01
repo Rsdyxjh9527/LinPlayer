@@ -41,8 +41,8 @@ func (m *ScanManager) walkRootBatch(
 		errMu.Unlock()
 	}
 
-	var visit func(dirID string)
-	visit = func(dirID string) {
+	var visit func(dirID, relDir string)
+	visit = func(dirID, relDir string) {
 		defer wg.Done()
 		if ctx.Err() != nil || sched.IsTripped() {
 			return
@@ -65,6 +65,19 @@ func (m *ScanManager) walkRootBatch(
 		var subDirs []FileNode
 		var localPoster, localBackdrop string
 
+		for i := range children {
+			// 网盘驱动（115 等）的 RelPath 只填文件名，分类文件夹信息会丢；
+			// 按父路径链重建扫描根内全路径。本地源 RelPath 已是根相对全路径
+			// （含 "/"），保持不动。
+			if !strings.Contains(children[i].RelPath, "/") {
+				if relDir != "" {
+					children[i].RelPath = relDir + "/" + children[i].Name
+				} else {
+					children[i].RelPath = children[i].Name
+				}
+			}
+		}
+
 		for _, ch := range children {
 			if ch.IsDir {
 				lower := strings.ToLower(ch.Name)
@@ -78,6 +91,9 @@ func (m *ScanManager) walkRootBatch(
 							return e
 						})
 						for _, sc := range subChildren {
+							if !strings.Contains(sc.RelPath, "/") {
+								sc.RelPath = ch.RelPath + "/" + sc.Name
+							}
 							if !sc.IsDir && IsSubtitleFile(sc.Name) {
 								dirSubs = append(dirSubs, sc)
 							}
@@ -146,12 +162,12 @@ func (m *ScanManager) walkRootBatch(
 
 		for _, sd := range subDirs {
 			wg.Add(1)
-			go visit(sd.ID)
+			go visit(sd.ID, sd.RelPath)
 		}
 	}
 
 	wg.Add(1)
-	visit(rootID)
+	visit(rootID, "")
 	wg.Wait()
 	return firstErr
 }
@@ -182,6 +198,7 @@ func buildFileBinding(dv discoveredVideo, pf ParsedFile) FileBinding {
 		ModTime:      dv.Node.ModTime,
 		Fingerprint:  dv.Fingerprint,
 		AddedAt:      time.Now().Unix(),
+		PickCode:     dv.Node.PickCode,
 		ExternalSubs: dv.ExternalSubs,
 		ParsedHeight: pf.ParsedHeight,
 		ParsedRange:  pf.ParsedRange,

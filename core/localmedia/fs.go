@@ -31,6 +31,9 @@ type FileNode struct {
 	ModTime  int64  `json:"mod_time"`
 	ETag     string `json:"etag,omitempty"`
 	ParentID string `json:"parent_id,omitempty"`
+	// PickCode 是 115 文件的下载票据（驱动 Raw.pick_code），取直链必须带它；
+	// 桥接层若丢弃，ResolvePlay 只能拿 fid 兜底，大概率取不到直链。
+	PickCode string `json:"pick_code,omitempty"`
 }
 
 // FSCapabilities 描述存储源的能力与风控限速提示。

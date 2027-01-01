@@ -213,6 +213,8 @@ type FileBinding struct {
 	ModTime      int64            `json:"mod_time"`
 	Fingerprint  string           `json:"fingerprint"`
 	AddedAt      int64            `json:"added_at"`
+	// PickCode 115 下载票据，随绑定持久化，播放取直链时透传回驱动。
+	PickCode     string           `json:"pick_code,omitempty"`
 	ExternalSubs []string         `json:"external_subs,omitempty"`
 	ParsedHeight *int64           `json:"parsed_height,omitempty"`
 	ParsedRange  *string          `json:"parsed_range,omitempty"`

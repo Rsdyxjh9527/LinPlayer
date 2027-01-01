@@ -98,11 +98,12 @@ func (a *Adapter) ResolveStream(ctx context.Context, s *emby.Session, itemID, me
 		return nil, err
 	}
 	rp, err := fs.ResolvePlay(ctx, s.Server, FileNode{
-		ID:      chosen.FileID,
-		Name:    chosen.FileName,
-		RelPath: chosen.RelPath,
-		Size:    chosen.SizeBytes,
-		ModTime: chosen.ModTime,
+		ID:       chosen.FileID,
+		Name:     chosen.FileName,
+		RelPath:  chosen.RelPath,
+		Size:     chosen.SizeBytes,
+		ModTime:  chosen.ModTime,
+		PickCode: chosen.PickCode,
 	})
 	if err != nil {
 		return nil, err
