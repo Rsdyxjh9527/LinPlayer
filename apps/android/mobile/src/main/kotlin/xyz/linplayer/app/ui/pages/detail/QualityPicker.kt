@@ -37,7 +37,7 @@ import xyz.linplayer.app.ui.theme.LpRadius
 
 /**
  * 选择画质:同一番号在 Emby 里可能有多份条目(普通分类库一份、115「精品4K」
- * 文件夹入库后在「精品4K」库又一份),全库按番号搜出来逐个标画质,点选直达播放。
+ * 文件夹入库后在「精品4K」库又一份),全库按番号搜出来逐个标画质,点选切换到该版本详情页。
  *
  * 画质判定顺序:路径/库名含 4K → 4K;否则看媒体流高度(>=2160 为 4K、
  * >=1080 为 1080P、>=720 为 720P,其余标实际高度)。STRM 的媒体流信息
@@ -48,7 +48,6 @@ internal data class QualityOption(
     val name: String,
     val path: String?,
     val runtimeSecs: Double,
-    val resumeSecs: Double,
     val sizeBytes: Long?,
     val width: Long?,
     val height: Long?,
@@ -85,9 +84,8 @@ internal fun libraryLabel(path: String?): String? {
 internal fun QualityPickerDialog(
     currentItemId: String,
     currentTitle: String,
-    currentResumeSecs: Double,
     onClose: () -> Unit,
-    onPlay: (itemId: String, title: String, resumeSecs: Double) -> Unit,
+    onSwitch: (itemId: String) -> Unit,
 ) {
     val app = LocalApp.current
     var loading by remember { mutableStateOf(true) }
@@ -115,7 +113,6 @@ internal fun QualityPickerDialog(
                         "id" to kotlinx.serialization.json.JsonPrimitive(currentItemId),
                         "name" to kotlinx.serialization.json.JsonPrimitive(currentTitle),
                         "runtime_secs" to kotlinx.serialization.json.JsonPrimitive(0.0),
-                        "resume_secs" to kotlinx.serialization.json.JsonPrimitive(currentResumeSecs),
                     ),
                 ),
             )
@@ -134,7 +131,6 @@ internal fun QualityPickerDialog(
                         name = o.str("name") ?: currentTitle,
                         path = o.str("path"),
                         runtimeSecs = o.dbl("runtime_secs") ?: 0.0,
-                        resumeSecs = o.dbl("resume_secs") ?: 0.0,
                         sizeBytes = ver?.sizeBytes,
                         width = video?.width,
                         height = video?.height,
@@ -177,9 +173,9 @@ internal fun QualityPickerDialog(
                             onClick = {
                                 onClose()
                                 if (!o.current) {
-                                    // 续播位置取两份里更靠后的,切画质不丢进度;
-                                    // 字幕记忆按番号共享,进播放页自动挂
-                                    onPlay(o.id, o.name, maxOf(currentResumeSecs, o.resumeSecs))
+                                    // 只切换到该版本详情页,不直接播放;续播位置
+                                    // 靠目标条目自己的 Emby 进度在详情页显示继续观看
+                                    onSwitch(o.id)
                                 }
                             },
                             sub = sub,

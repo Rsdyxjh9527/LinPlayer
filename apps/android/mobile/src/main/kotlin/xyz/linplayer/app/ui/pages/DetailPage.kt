@@ -311,16 +311,14 @@ fun DetailPage(nav: NavController, entry: NavBackStackEntry) {
         )
     }
 
-    // 选择画质:同番号多份(普通版/精品4K)切换,点选直达播放并带续播进度
+    // 选择画质:同番号多份(普通版/精品4K)只切换版本,原地换成目标条目详情页,
+    // 不直接播放;继续观看靠目标条目自己的 Emby 进度(resume_secs)显示
     if (qualityPicking) {
         QualityPickerDialog(
             currentItemId = currentItemId,
             currentTitle = title,
-            currentResumeSecs = d.dbl("resume_secs") ?: 0.0,
             onClose = { qualityPicking = false },
-            onPlay = { id, name, resume ->
-                nav.navigate(Route.Player(itemId = id, title = name, resumeSecs = resume))
-            },
+            onSwitch = { id -> currentItemId = id },
         )
     }
     LaunchedEffect(currentItemId, title) {

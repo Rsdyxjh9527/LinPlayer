@@ -91,6 +91,7 @@ internal fun Osd(
     netSpeed: String,
     clockTime: String,
     title: String,
+    qualityTag: String? = null,
     position: Double,
     bufferedPosition: Double,
     duration: Double,
@@ -138,7 +139,20 @@ internal fun Osd(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 LpIconButton(LpIcons.back, "返回", size = 18, tint = Color.White, onClick = onBack)
-                Marquee(title, Modifier.weight(1f).padding(end = Sp.x4))
+                Marquee(title, Modifier.weight(1f, fill = false).padding(end = Sp.x4))
+                if (!qualityTag.isNullOrBlank()) {
+                    Text(
+                        qualityTag,
+                        color = Color.White.copy(alpha = 0.92f),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(R.pill))
+                            .background(Color.White.copy(alpha = 0.16f))
+                            .padding(horizontal = Sp.x6, vertical = 2.dp),
+                    )
+                }
             }
 
             Column(

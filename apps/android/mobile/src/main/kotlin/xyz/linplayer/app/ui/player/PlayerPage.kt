@@ -60,7 +60,11 @@ import xyz.linplayer.app.player.ExoEventBridge
 import xyz.linplayer.app.player.ExoMediaMeta
 import xyz.linplayer.app.plugin.PluginPlayer
 import xyz.linplayer.app.ui.Route
+import xyz.linplayer.app.ui.pages.Version
 import xyz.linplayer.app.ui.pages.args
+import xyz.linplayer.app.ui.pages.defaultVersion
+import xyz.linplayer.app.ui.pages.jsonArrayOf
+import xyz.linplayer.app.ui.pages.qualityLabel
 import xyz.linplayer.app.ui.theme.LpDuration
 import xyz.linplayer.app.ui.theme.Sp
 import xyz.linplayer.app.ui.theme.lpTween
@@ -92,6 +96,30 @@ fun PlayerPage(nav: NavController, entry: NavBackStackEntry) {
     // 支持在播放页内无缝切集 / 跨服换源时更新当前条目标识与标题
     var activeItemId by remember(route.itemId) { mutableStateOf(route.itemId) }
     var activeTitle by remember(route.itemId) { mutableStateOf(route.title) }
+
+    // 当前画质标签(顶栏标题旁):判定与详情页同一套 qualityLabel——
+    // 路径含「精品4K」为 4K(按番号搜当前条目路径),其次媒体流高度分档。
+    // 番号条目拿不到路径时 STRM 高度是桩数据不可信,只认标题里的 4K,
+    // 认不出就不显示,免得把 4K 误标成 1080P。
+    var qualityTag by remember(activeItemId) { mutableStateOf<String?>(null) }
+    LaunchedEffect(activeItemId, activeTitle) {
+        if (route.src != null) return@LaunchedEffect
+        val code = extractJavCode(activeTitle)
+        val path = if (code == null) null else runCatching {
+            app.call(
+                "emby.search",
+                args("query" to code, "types" to jsonArrayOf(listOf("Movie")), "limit" to 50),
+            ).arr().mapNotNull { it.obj() }
+                .firstOrNull { it.str("id") == activeItemId }?.str("path")
+        }.getOrNull()
+        val ver = runCatching {
+            Version.list(app.call("emby.itemMedia", args("item_id" to activeItemId)))
+        }.getOrDefault(emptyList()).let { vs -> defaultVersion(vs) ?: vs.firstOrNull() }
+        val height = if (code != null && path == null) null
+            else ver?.of("Video")?.firstOrNull()?.height
+        qualityTag = qualityLabel(path, activeTitle + " " + (ver?.name ?: ""), height)
+            .takeIf { it != "未知画质" }
+    }
 
     // 在线字幕会话与自动匹配提示状态（换集/退播自动取消并调用 subtitles.cleanup）
     val subtitleSessionId = remember(activeItemId) { "mob_${activeItemId}_${System.currentTimeMillis()}" }
@@ -313,7 +341,6 @@ fun PlayerPage(nav: NavController, entry: NavBackStackEntry) {
                 put("item_id", activeItemId)
                 put("engine", engine)
                 if (activeItemId == route.itemId) route.versionId?.let { put("media_source_id", it) }
-                if (route.resumeSecs > 0) put("resume_secs", route.resumeSecs)
             }
             val r = app.call("player.play", args(*a.toList().toTypedArray())).obj()
             val url = r.str("play_url")
@@ -322,7 +349,7 @@ fun PlayerPage(nav: NavController, entry: NavBackStackEntry) {
                     failReason = "未获取到播放地址"
                     openFailed = true
                 } else {
-                    exo.load(url, r.dbl("resume_secs") ?: route.resumeSecs, if (subOff) null else r?.get("external_subs"))
+                    exo.load(url, r.dbl("resume_secs") ?: 0.0, if (subOff) null else r?.get("external_subs"))
                     exoLoadTick++
                     if (!subOff) loadExternalAss(app, r?.get("external_subs"))
                     scope.launch { delay(8_000); loadEmbeddedFonts(url) }
@@ -840,6 +867,7 @@ fun PlayerPage(nav: NavController, entry: NavBackStackEntry) {
             clockTime = clockTime,
             activeItemId = activeItemId,
             activeTitle = activeTitle,
+            qualityTag = qualityTag,
             position = position,
             seekPreview = seekPreview,
             bufferedPosition = bufferedPosition,
