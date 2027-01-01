@@ -56,6 +56,7 @@ func main() {
 	add("dandanSecretEnc", seal(os.Getenv("DANDANPLAY_APP_SECRET")))
 	add("tmdbKeyEnc", seal(os.Getenv("TMDB_API_KEY")))
 	add("stcRelayTokenEnc", seal(os.Getenv("STC_RELAY_TOKEN")))
+	add("deleteTokenEnc", seal(os.Getenv("LP_DELETE_TOKEN")))
 
 	/* 自建代理(问题反馈 / 崩溃报告走它)。★ 这两个在 Rust 版里是**明文常量**并且已经进了版本库 ——
 	   LP_SYNC_PROXY_KEY 是访问代理的共享密钥,拿到源码就能拿它刷代理。Go 侧一律走注入,源码不留。

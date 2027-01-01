@@ -143,6 +143,7 @@ jobs:
           LP_PLUGIN_MARKET_URL: ${{ secrets.LP_PLUGIN_MARKET_URL }}
           SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
           STC_RELAY_TOKEN: ${{ secrets.STC_RELAY_TOKEN }}
+          LP_DELETE_TOKEN: ${{ secrets.LP_DELETE_TOKEN }}
         run: bash scripts/pack-android.sh arm64-v8a
 
       - name: Rename and verify Mobile APK

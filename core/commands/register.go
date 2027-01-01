@@ -23,6 +23,7 @@ import (
 	"linplayer/core/download"
 	"linplayer/core/emby"
 	"linplayer/core/history"
+	"linplayer/core/libraryops"
 	"linplayer/core/localmedia"
 	"linplayer/core/mihomo"
 	"linplayer/core/player"
@@ -61,6 +62,7 @@ func RegisterAll(version string) {
 	localmedia.RegisterCommands()
 	clouddrive.RegisterCommands()
 	subtitles.RegisterCommands()
+	libraryops.RegisterCommands()
 	registerCloudMediaBridges()
 	registerLocalImageRoots()
 }

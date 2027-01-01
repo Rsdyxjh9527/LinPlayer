@@ -429,6 +429,7 @@ object LinPlayerCommandNames {
         "subtitles.remember",
         "subtitles.recall",
         "subtitles.forgetMemory",
+        "library.deleteVideo",
     )
 }
 
@@ -1236,7 +1237,7 @@ suspend fun LinPlayerCommands.clouddriveListSpaces(args: Map<String, Any?>? = nu
 suspend fun LinPlayerCommands.clouddriveSetSpace(args: Map<String, Any?>? = null): JsonElement =
     call("clouddrive.setSpace", args)
 
-// ---- 在线字幕 · subtitles.* (12 条) ----
+// ---- 在线字幕 · subtitles.* (13 条) ----
 suspend fun LinPlayerCommands.subtitlesSearch(args: Map<String, Any?>? = null): JsonElement =
     call("subtitles.search", args)
 suspend fun LinPlayerCommands.subtitlesExpand(args: Map<String, Any?>? = null): JsonElement =
@@ -1261,3 +1262,5 @@ suspend fun LinPlayerCommands.subtitlesRecall(args: Map<String, Any?>? = null): 
     call("subtitles.recall", args)
 suspend fun LinPlayerCommands.subtitlesForgetMemory(args: Map<String, Any?>? = null): JsonElement =
     call("subtitles.forgetMemory", args)
+suspend fun LinPlayerCommands.libraryDeleteVideo(args: Map<String, Any?>? = null): JsonElement =
+    call("library.deleteVideo", args)

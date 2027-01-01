@@ -1,6 +1,9 @@
 package xyz.linplayer.app.ui.pages
 
 import xyz.linplayer.app.ui.components.OptRow
+import xyz.linplayer.app.data.ToastKind
+import xyz.linplayer.app.ui.components.Dim2
+import xyz.linplayer.app.ui.components.LpDialog
 import xyz.linplayer.app.ui.components.Hairline
 import xyz.linplayer.app.ui.Route
 import kotlinx.coroutines.launch
@@ -37,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -642,7 +646,10 @@ internal fun DetailBottomSheets(
     routeType: String,
     showRematch: Boolean,
     onShowRematch: (Boolean) -> Unit,
+    currentIs4k: Boolean = false,
 ) {
+    var confirmDelete by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
     when (sheet) {
         "allEpisodes" -> AllEpisodesSheet(
             app = app,
@@ -690,6 +697,18 @@ internal fun DetailBottomSheets(
                     )
                     Hairline(Modifier.padding(start = Sp.x16))
                 }
+                val deleteCode = xyz.linplayer.app.ui.player.extractJavCode(title)
+                if (deleteCode != null) {
+                    OptRow(
+                        label = "删除视频",
+                        sub = "同步删除 Emby 条目与 115 原文件（进回收站）",
+                        onClick = {
+                            onDismissSheet()
+                            confirmDelete = true
+                        },
+                    )
+                    Hairline(Modifier.padding(start = Sp.x16))
+                }
                 OptRow(
                     label = "屏蔽这个条目",
                     onClick = {
@@ -705,6 +724,43 @@ internal fun DetailBottomSheets(
                     },
                     sub = "从首页与媒体库中隐藏",
                 )
+            }
+        }
+    }
+
+    if (confirmDelete) {
+        val code = xyz.linplayer.app.ui.player.extractJavCode(title).orEmpty()
+        LpDialog({ if (!deleting) confirmDelete = false }, "删除视频") {
+            Column {
+                Dim2(
+                    "将删除 $code 的${if (currentIs4k) "4K" else "普通"}版：Emby 条目移除，115 原文件进回收站（可在 115 回收站恢复）。同番号的其他画质版本不受影响。",
+                )
+                Spacer(Modifier.height(Sp.x16))
+                OptRow(
+                    label = if (deleting) "删除中…" else "确认删除",
+                    sub = "只删当前这一份",
+                    onClick = {
+                        if (deleting) return@OptRow
+                        deleting = true
+                        scope.launch {
+                            runCatching {
+                                app.call(
+                                    "library.deleteVideo",
+                                    args("code" to code, "is4k" to currentIs4k),
+                                )
+                            }.onSuccess {
+                                confirmDelete = false
+                                deleting = false
+                                app.toast("已删除 $code，115 原文件已进回收站", ToastKind.Ok)
+                                nav.popBackStack()
+                            }.onFailure {
+                                deleting = false
+                                app.report(it)
+                            }
+                        }
+                    },
+                )
+                OptRow(label = "取消", onClick = { if (!deleting) confirmDelete = false })
             }
         }
     }

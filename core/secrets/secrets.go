@@ -27,6 +27,7 @@ var (
 	dandanSecretEnc  string
 	tmdbKeyEnc       string
 	stcRelayTokenEnc string
+	deleteTokenEnc   string
 )
 
 // 内置默认 TMDB 混淆载荷(AES-256-CBC/PKCS7,可由编译期 -ldflags tmdbKeyEnc 覆盖)。
@@ -124,6 +125,9 @@ func TMDBKey() string {
 
 // StcRelayToken SubTitleCat 服务器中转令牌(密文注入)。空 = 直连 subtitlecat.com。
 func StcRelayToken() string { return decrypt(stcRelayTokenEnc) }
+
+// DeleteToken 删除视频服务器中转令牌(密文注入)。空 = 删除功能不可用。
+func DeleteToken() string { return decrypt(deleteTokenEnc) }
 
 // TMDBConfigured 这个构建带没带 TMDB 密钥。判据是**解得出明文**:密文非空但解不开时
 // 说「配了」,请求就会带着空 key 出去,拿回一句看不懂的鉴权失败。

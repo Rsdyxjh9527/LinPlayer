@@ -527,4 +527,5 @@
 | [x] | `subtitles.remember` | **新增** | `key, local_path, title, lang, source, is_secondary` | `{ok}` | ✅ |
 | [x] | `subtitles.recall` | **新增** | `key` | `RecallResponse` | ✅ |
 | [x] | `subtitles.forgetMemory` | **新增** | `key, is_secondary` | `{ok}` | ✅ |
+| [x] | `library.deleteVideo` | **新增** | `code, is4k` | `{ok, code, is4k, path, removed}` |
 <!-- END GENERATED -->

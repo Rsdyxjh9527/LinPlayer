@@ -866,6 +866,7 @@ fun DetailPage(nav: NavController, entry: NavBackStackEntry) {
         routeType = route.type,
         showRematch = showRematch,
         onShowRematch = { showRematch = it },
+        currentIs4k = currentPath?.contains("精品4K") == true,
     )
 }
 
