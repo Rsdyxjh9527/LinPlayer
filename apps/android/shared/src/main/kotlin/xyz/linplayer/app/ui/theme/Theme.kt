@@ -234,8 +234,14 @@ object Dim {
  */
 @Composable
 fun heroHeight(): Dp {
-    val h = LocalConfiguration.current.screenHeightDp
-    return (h * 0.62f).dp.coerceIn(380.dp, 620.dp)
+    val cfg = LocalConfiguration.current
+    val h = cfg.screenHeightDp
+    // 平板横屏屏高小、屏宽大，Hero 按比例会过高，压一档并放宽上限
+    return if (cfg.smallestScreenWidthDp >= 600) {
+        (h * 0.55f).dp.coerceIn(380.dp, 640.dp)
+    } else {
+        (h * 0.62f).dp.coerceIn(380.dp, 620.dp)
+    }
 }
 
 val LocalLpColors = staticCompositionLocalOf { DarkColors }

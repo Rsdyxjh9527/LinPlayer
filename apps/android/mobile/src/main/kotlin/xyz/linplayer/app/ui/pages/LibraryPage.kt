@@ -85,6 +85,7 @@ import xyz.linplayer.app.ui.theme.LpRadius
 import xyz.linplayer.app.ui.theme.PluginTheme
 import xyz.linplayer.app.ui.theme.Sp
 import xyz.linplayer.app.ui.theme.lpPressScale
+import xyz.linplayer.app.ui.theme.posterColumnsForWidth
 
 /**
  * 排序档位。「更新时间」≠「加入时间」—— 前者是这部剧**最近一集**入库的时间,追更要的是它。
@@ -539,4 +540,7 @@ fun LibraryPage(nav: NavController, entry: NavBackStackEntry) {
 
 /** 海报列数。插件主题的 `layout.posterColumns` 覆盖官方的 3(SPEC 11.4)。 */
 @Composable
-private fun posterColumns(): Int = PluginTheme.posterColumns(LocalConfiguration.current.screenWidthDp, 3)
+private fun posterColumns(): Int = PluginTheme.posterColumns(
+    LocalConfiguration.current.screenWidthDp,
+    posterColumnsForWidth(LocalConfiguration.current.screenWidthDp),
+)

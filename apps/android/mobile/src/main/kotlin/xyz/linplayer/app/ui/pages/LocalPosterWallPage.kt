@@ -104,6 +104,7 @@ import xyz.linplayer.app.ui.theme.Lp
 import xyz.linplayer.app.ui.theme.LpIcons
 import xyz.linplayer.app.ui.theme.LpRadius
 import xyz.linplayer.app.ui.theme.Sp
+import xyz.linplayer.app.ui.theme.rememberPosterColumns
 
 private enum class PosterWallCategory(val id: String, val label: String) {
     ALL("localmedia:all", "全部"),
@@ -544,7 +545,7 @@ fun LocalPosterWallPage(nav: NavController) {
                     )
                 } else {
                     LazyVerticalGrid(
-                        columns = GridCells.Fixed(3),
+                        columns = GridCells.Fixed(rememberPosterColumns()),
                         state = gridState,
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(

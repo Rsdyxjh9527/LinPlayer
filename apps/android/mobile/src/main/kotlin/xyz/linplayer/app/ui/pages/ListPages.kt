@@ -87,6 +87,8 @@ import xyz.linplayer.app.ui.theme.Lp
 import xyz.linplayer.app.ui.theme.LpIcons
 import xyz.linplayer.app.ui.theme.LpRadius
 import xyz.linplayer.app.ui.theme.Sp
+import xyz.linplayer.app.ui.theme.rememberLandscapeColumns
+import xyz.linplayer.app.ui.theme.rememberPosterColumns
 
 /**
  * 收藏（底栏 Tab 2）：
@@ -138,7 +140,7 @@ fun FavoritesPage(nav: NavController) {
                 )
             } else {
                 LazyVerticalGrid(
-                    columns = GridCells.Fixed(3),
+                    columns = GridCells.Fixed(rememberPosterColumns()),
                     modifier = Modifier.fillMaxSize(),
                     state = grid,
                     contentPadding = PaddingValues(
@@ -352,7 +354,7 @@ fun DownloadsPage(nav: NavController) {
 @Composable
 private fun GridSkel(pad: PaddingValues) {
     LazyVerticalGrid(
-        columns = GridCells.Fixed(3),
+        columns = GridCells.Fixed(rememberPosterColumns()),
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
             start = Sp.x16,
@@ -443,7 +445,7 @@ fun FacetPage(nav: NavController, entry: NavBackStackEntry) {
                 )
             } else {
                 LazyVerticalGrid(
-                    columns = GridCells.Fixed(3),
+                    columns = GridCells.Fixed(rememberPosterColumns()),
                     modifier = Modifier.fillMaxSize(),
                     state = grid,
                     contentPadding = PaddingValues(
@@ -908,7 +910,7 @@ fun LibrariesPage(nav: NavController) {
                 EmptyState("这个账号下没有媒体库", "在服务器上建一个库,或者换一台服务器试试。", LpIcons.folder)
             } else {
                 LazyVerticalGrid(
-                    columns = GridCells.Fixed(2),
+                    columns = GridCells.Fixed(rememberLandscapeColumns()),
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
                         start = Sp.x16, end = Sp.x16,

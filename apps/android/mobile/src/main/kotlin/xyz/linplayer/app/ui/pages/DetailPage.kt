@@ -93,6 +93,8 @@ import xyz.linplayer.app.ui.theme.LpIcons
 import xyz.linplayer.app.ui.theme.LpRadius
 import xyz.linplayer.app.ui.theme.Sp
 import xyz.linplayer.app.ui.theme.lpTween
+import xyz.linplayer.app.ui.theme.rememberContentSidePadding
+import xyz.linplayer.app.ui.theme.rememberIsTablet
 
 /** 一位演职人员。 */
 internal data class Person(
@@ -345,7 +347,13 @@ fun DetailPage(nav: NavController, entry: NavBackStackEntry) {
     }
 
     val screenHeightDp = LocalConfiguration.current.screenHeightDp
-    val heroHeight = (screenHeightDp * 0.58f).dp.coerceIn(380.dp, 540.dp)
+    val isTablet = rememberIsTablet()
+    val heroHeight = if (isTablet) {
+        (screenHeightDp * 0.52f).dp.coerceIn(380.dp, 620.dp)
+    } else {
+        (screenHeightDp * 0.58f).dp.coerceIn(380.dp, 540.dp)
+    }
+    val sidePad = rememberContentSidePadding(960)
     val density = LocalDensity.current
     val collapseThresholdPx = with(density) {
         (if (isEpisode) 140.dp else (heroHeight - 96.dp)).toPx()
@@ -414,7 +422,7 @@ fun DetailPage(nav: NavController, entry: NavBackStackEntry) {
                     modifier = Modifier.fillMaxSize(),
                     state = list,
                     userScrollEnabled = expandedSelector == null,
-                    contentPadding = PaddingValues(bottom = bottomInset),
+                    contentPadding = PaddingValues(start = sidePad, end = sidePad, bottom = bottomInset),
                 ) {
                     item("hero") {
                         Anchored(PluginAnchors.DETAIL_HEADER) {

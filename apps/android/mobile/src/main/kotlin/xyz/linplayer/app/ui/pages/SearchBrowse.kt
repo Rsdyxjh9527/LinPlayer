@@ -54,6 +54,7 @@ import xyz.linplayer.app.ui.theme.Lp
 import xyz.linplayer.app.ui.theme.LpRadius
 import xyz.linplayer.app.ui.theme.Sp
 import xyz.linplayer.app.ui.theme.lpPressScale
+import xyz.linplayer.app.ui.theme.rememberPosterColumns
 
 /**
  * 搜索页筛选浏览:没输关键词时按
@@ -230,6 +231,7 @@ internal fun SearchBrowse(onOpen: (Item) -> Unit) {
             )
         }
 
+        val cols = rememberPosterColumns()
         when {
             loading -> BrowseGridSkeleton()
             items.isEmpty() -> Dim3(
@@ -243,11 +245,11 @@ internal fun SearchBrowse(onOpen: (Item) -> Unit) {
                 ),
                 verticalArrangement = Arrangement.spacedBy(Sp.x12),
             ) {
-                val rows = (items.size + 2) / 3
+                val rows = (items.size + cols - 1) / cols
                 items(rows) { r ->
                     Row(horizontalArrangement = Arrangement.spacedBy(Sp.x10)) {
-                        (0 until 3).forEach { cIdx ->
-                            val i = r * 3 + cIdx
+                        (0 until cols).forEach { cIdx ->
+                            val i = r * cols + cIdx
                             if (i < items.size) {
                                 val it2 = items[i]
                                 MediaCard(
@@ -343,13 +345,14 @@ private fun FilterRow(
 
 @Composable
 private fun BrowseGridSkeleton() {
+    val cols = rememberPosterColumns()
     Column(
         Modifier.fillMaxWidth().padding(horizontal = Sp.x16, vertical = Sp.x8),
         verticalArrangement = Arrangement.spacedBy(Sp.x12),
     ) {
         repeat(3) {
             Row(horizontalArrangement = Arrangement.spacedBy(Sp.x10)) {
-                repeat(3) {
+                repeat(cols) {
                     Column(Modifier.weight(1f)) {
                         Skeleton(Modifier.fillMaxWidth().aspectRatio(2f / 3f), corner = LpRadius.card)
                         Spacer(Modifier.height(Sp.x6))

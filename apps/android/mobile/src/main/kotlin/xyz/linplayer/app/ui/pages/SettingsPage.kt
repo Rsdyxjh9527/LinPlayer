@@ -67,6 +67,7 @@ import xyz.linplayer.app.ui.theme.Lp
 import xyz.linplayer.app.ui.theme.LpIcons
 import xyz.linplayer.app.ui.theme.LpRadius
 import xyz.linplayer.app.ui.theme.Sp
+import xyz.linplayer.app.ui.theme.rememberContentSidePadding
 
 // ---------------------------------------------------------------- Monochrome Gallery 设置基础件
 
@@ -290,10 +291,11 @@ fun SettingsPage(nav: NavController) {
     }
 
     LpScaffold("设置", onBack = { nav.popBackStack() }, scrolled = rememberScrolled(list)) { pad ->
+        val sidePad = rememberContentSidePadding(840)
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             state = list,
-            contentPadding = PaddingValues(bottom = pad.calculateBottomPadding() + Sp.x26),
+            contentPadding = PaddingValues(start = sidePad, end = sidePad, bottom = pad.calculateBottomPadding() + Sp.x26),
         ) {
             item("g-watch") { GroupLabel("观看体验") }
             item("p-watch") {
@@ -449,10 +451,11 @@ fun SettingsSubPage(nav: NavController, entry: NavBackStackEntry) {
         onBack = { nav.popBackStack() },
         scrolled = rememberScrolled(list),
     ) { pad ->
+        val sidePad = rememberContentSidePadding(840)
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             state = list,
-            contentPadding = PaddingValues(bottom = pad.calculateBottomPadding() + Sp.x26),
+            contentPadding = PaddingValues(start = sidePad, end = sidePad, bottom = pad.calculateBottomPadding() + Sp.x26),
         ) {
             item("body") {
                 when (group) {

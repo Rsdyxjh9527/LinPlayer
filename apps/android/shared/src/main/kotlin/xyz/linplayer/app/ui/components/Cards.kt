@@ -55,6 +55,7 @@ import xyz.linplayer.app.ui.theme.LpRadius
 import xyz.linplayer.app.ui.theme.Sp
 import xyz.linplayer.app.ui.theme.lpTween
 import xyz.linplayer.app.ui.theme.tnum
+import xyz.linplayer.app.ui.theme.rememberIsTablet
 
 /**
  * 网络图。
@@ -125,7 +126,7 @@ fun MediaCard(
 ) {
     val c = Lp.colors
     var menuOpen by remember { mutableStateOf(false) }
-    val width = if (thumb) ThumbW else PosterW
+    val width = if (thumb) thumbW() else posterW()
     val corner = LpRadius.card
     val longAction: (() -> Unit)? = when {
         menu != null -> { { menuOpen = true } }
@@ -290,10 +291,17 @@ private fun captionHeight(): Dp = with(LocalDensity.current) {
 /** 一条轨道该多高 = 封面 + 文字区。**两处轨道(真卡 / 骨架)共用它**,否则骨架和真卡不等高。 */
 @Composable
 fun rowHeight(thumb: Boolean): Dp =
-    (if (thumb) ThumbW * 9 / 16 else PosterW * 3 / 2) + captionHeight()
+    (if (thumb) thumbW() * 9 / 16 else posterW() * 3 / 2) + captionHeight()
 
 private val PosterW = 104.dp
 private val ThumbW = 186.dp
+
+/** 平板横滑卡放大一档，手机保持原尺寸。 */
+@Composable
+private fun posterW(): Dp = if (rememberIsTablet()) 128.dp else PosterW
+
+@Composable
+private fun thumbW(): Dp = if (rememberIsTablet()) 232.dp else ThumbW
 
 /**
  * 横滑轨道。
@@ -340,7 +348,7 @@ fun LpRowSkeleton(title: String? = null, thumb: Boolean = false, m: Modifier = M
             horizontalArrangement = Arrangement.spacedBy(Sp.x10),
         ) {
             repeat(4) {
-                Column(Modifier.width(if (thumb) ThumbW else PosterW)) {
+                Column(Modifier.width(if (thumb) thumbW() else posterW())) {
                     Skeleton(
                         Modifier.fillMaxWidth().aspectRatio(if (thumb) 16f / 9f else 2f / 3f),
                         corner = LpRadius.card,

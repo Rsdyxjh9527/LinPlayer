@@ -101,6 +101,7 @@ import xyz.linplayer.app.ui.theme.LpIcons
 import xyz.linplayer.app.ui.theme.LpRadius
 import xyz.linplayer.app.ui.theme.Sp
 import xyz.linplayer.app.ui.theme.lpPressScale
+import xyz.linplayer.app.ui.theme.rememberPosterColumns
 
 /**
  * 搜索(U1.7)。三个入口共用这一页:首页右上角 / 聚合页顶部 / 库内搜索(带 `viewId`)。
@@ -604,15 +605,16 @@ fun SearchPage(nav: NavController, entry: NavBackStackEntry) {
 @Composable
 private fun SearchPosterGrid(items: List<Item>, onOpen: (Item) -> Unit) {
     val app = LocalApp.current
-    val rows = (items.size + 2) / 3
+    val cols = rememberPosterColumns()
+    val rows = (items.size + cols - 1) / cols
     Column(
         Modifier.fillMaxWidth().padding(horizontal = Sp.x16),
         verticalArrangement = Arrangement.spacedBy(Sp.x12),
     ) {
         repeat(rows) { r ->
             Row(horizontalArrangement = Arrangement.spacedBy(Sp.x10)) {
-                (0 until 3).forEach { cIdx ->
-                    val i = r * 3 + cIdx
+                (0 until cols).forEach { cIdx ->
+                    val i = r * cols + cIdx
                     if (i < items.size) {
                         val it2 = items[i]
                         MediaCard(
@@ -633,13 +635,14 @@ private fun SearchPosterGrid(items: List<Item>, onOpen: (Item) -> Unit) {
 
 @Composable
 private fun SearchGridSkeleton() {
+    val cols = rememberPosterColumns()
     Column(
         Modifier.fillMaxWidth().padding(horizontal = Sp.x16, vertical = Sp.x8),
         verticalArrangement = Arrangement.spacedBy(Sp.x12),
     ) {
         repeat(3) {
             Row(horizontalArrangement = Arrangement.spacedBy(Sp.x10)) {
-                repeat(3) {
+                repeat(cols) {
                     Column(Modifier.weight(1f)) {
                         Skeleton(Modifier.fillMaxWidth().aspectRatio(2f / 3f), corner = LpRadius.card)
                         Spacer(Modifier.height(Sp.x6))

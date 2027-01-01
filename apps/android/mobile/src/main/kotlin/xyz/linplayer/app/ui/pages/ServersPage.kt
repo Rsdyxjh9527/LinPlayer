@@ -106,6 +106,7 @@ import xyz.linplayer.app.ui.theme.Sp
 import xyz.linplayer.app.ui.theme.lpPressScale
 import xyz.linplayer.app.ui.theme.lpTween
 import xyz.linplayer.app.ui.theme.tnum
+import xyz.linplayer.app.ui.theme.rememberLandscapeColumns
 
 /**
  * 服务器管理（Monochrome Gallery）：
@@ -236,7 +237,7 @@ fun ServersPage(nav: NavController) {
         ) { isGrid ->
             if (isGrid) {
                 LazyVerticalGrid(
-                    columns = GridCells.Fixed(2),
+                    columns = GridCells.Fixed(rememberLandscapeColumns()),
                     modifier = Modifier.fillMaxSize(),
                     state = grid,
                     contentPadding = PaddingValues(

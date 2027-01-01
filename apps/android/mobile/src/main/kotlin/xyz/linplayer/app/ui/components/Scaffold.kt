@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -268,10 +269,12 @@ fun LpTabBar(
                 border = false,
                 blurRadius = 22.dp,
             )
-            .navigationBarsPadding()
+            .navigationBarsPadding(),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(Modifier.fillMaxWidth().height(Dim.hairline).background(c.line2))
-        BoxWithConstraints(Modifier.fillMaxWidth().height(Dim.tabBar)) {
+        // 平板底部导航限宽居中，手机宽度小于上限不受影响
+        BoxWithConstraints(Modifier.widthIn(max = 640.dp).fillMaxWidth().height(Dim.tabBar)) {
             val density = LocalDensity.current
             val indicatorW = 24.dp
             val tabWidthPx = with(density) { (maxWidth / 3f).toPx() }
