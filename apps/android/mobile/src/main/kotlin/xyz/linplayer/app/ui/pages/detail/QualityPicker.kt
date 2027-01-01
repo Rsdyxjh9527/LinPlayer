@@ -162,12 +162,8 @@ internal fun QualityPickerDialog(
             ) {
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max = 360.dp)) {
                     items(options, key = { it.id }) { o ->
-                        val sub = listOfNotNull(
-                            o.library,
-                            if (o.width != null && o.height != null) "${o.width}×${o.height}" else null,
-                            fmtSize(o.sizeBytes),
-                            o.runtimeSecs.takeIf { it > 0 }?.let { fmtDur(it) },
-                        ).joinToString(" · ").takeIf { it.isNotEmpty() }
+                        // 每项只显示画质和文件大小
+                        val sub = fmtSize(o.sizeBytes)
                         OptRow(
                             label = o.quality,
                             onClick = {
