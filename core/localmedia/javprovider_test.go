@@ -1,0 +1,178 @@
+package localmedia
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"sync/atomic"
+	"testing"
+)
+
+func readFixture(t *testing.T, name string) []byte {
+	t.Helper()
+	raw, err := os.ReadFile("testdata/" + name)
+	if err != nil {
+		t.Fatalf("read fixture %s: %v", name, err)
+	}
+	return raw
+}
+
+func TestParseGetavPage(t *testing.T) {
+	meta := parseGetavPage(readFixture(t, "getav-ssis573.html"), "SSIS-573")
+	if meta == nil {
+		t.Fatal("parseGetavPage returned nil")
+	}
+	if !strings.Contains(meta.Title, "今天又让后辈") || strings.Contains(meta.Title, "SSIS-573") ||
+		strings.Contains(meta.Title, "无码") || strings.HasSuffix(meta.Title, "miru") {
+		t.Fatalf("title not cleaned: %q", meta.Title)
+	}
+	if len(meta.Actors) != 3 || meta.Actors[2] != "miru" {
+		t.Fatalf("actors: %v", meta.Actors)
+	}
+	if meta.Studio != "S1" {
+		t.Fatalf("studio normalized expected S1, got %q", meta.Studio)
+	}
+	if meta.PremiereDate != "2022-11-09" {
+		t.Fatalf("premiere date: %q", meta.PremiereDate)
+	}
+	if meta.RuntimeSecs != 2*3600+29*60+54 {
+		t.Fatalf("runtime: %v", meta.RuntimeSecs)
+	}
+	if !strings.HasSuffix(meta.PosterURL, ".avif") {
+		t.Fatalf("poster: %q", meta.PosterURL)
+	}
+	if len(meta.Genres) == 0 || meta.Director == "" {
+		t.Fatalf("genres/director missing: %+v", meta)
+	}
+
+	meta2 := parseGetavPage(readFixture(t, "getav-abp984.html"), "ABP-984")
+	if meta2 == nil || meta2.Studio != "Prestige" || !isJPEGURL(meta2.PosterURL) {
+		t.Fatalf("abp-984 parse: %+v", meta2)
+	}
+	if strings.HasSuffix(meta2.Title, "凉森玲梦") {
+		t.Fatalf("trailing actor not stripped: %q", meta2.Title)
+	}
+}
+
+func TestParseJavBusPage(t *testing.T) {
+	meta := parseJavBusPage(readFixture(t, "javbus-ssis573.html"), "SSIS-573", "https://www.javbus.com")
+	if meta == nil {
+		t.Fatal("parseJavBusPage returned nil")
+	}
+	if strings.Contains(meta.Title, "SSIS-573") || meta.Title == "" {
+		t.Fatalf("title: %q", meta.Title)
+	}
+	if meta.PosterURL != "https://www.javbus.com/pics/cover/8x2z_b.jpg" {
+		t.Fatalf("poster absolutized: %q", meta.PosterURL)
+	}
+	if meta.PremiereDate != "2022-11-08" || meta.RuntimeSecs != 150*60 {
+		t.Fatalf("date/runtime: %q %v", meta.PremiereDate, meta.RuntimeSecs)
+	}
+	if meta.Studio != "S1" || len(meta.Actors) != 1 || meta.Actors[0] != "miru" || len(meta.Genres) != 2 {
+		t.Fatalf("studio/actors/genres: %+v", meta)
+	}
+	// 年龄验证页（无 h3 标题）按查无处理
+	if parseJavBusPage([]byte("<title>Age Verification JavBus</title>"), "SSIS-573", "https://www.javbus.com") != nil {
+		t.Fatal("verify page must parse to nil")
+	}
+}
+
+func TestJavProviderFetchMergeCacheAndCooldown(t *testing.T) {
+	getavBody := readFixture(t, "getav-ssis573.html")
+	busBody := readFixture(t, "javbus-ssis573.html")
+	var getavHits, busHits atomic.Int32
+	getavSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		getavHits.Add(1)
+		if strings.Contains(r.URL.Path, "zzzz-999") {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		_, _ = w.Write(getavBody)
+	}))
+	defer getavSrv.Close()
+	busSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		busHits.Add(1)
+		if strings.Contains(r.URL.Path, "ZZZZ-999") {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		_, _ = w.Write(busBody)
+	}))
+	defer busSrv.Close()
+
+	p := NewJavProvider()
+	p.GetavBase = getavSrv.URL
+	p.JavBusBase = busSrv.URL
+	p.CacheDir = t.TempDir()
+	p.MinInterval = 0
+
+	meta, err := p.Fetch(context.Background(), "ssis-573")
+	if err != nil {
+		t.Fatalf("fetch: %v", err)
+	}
+	// getav 中文标题为主，封面换成 JavBus JPG
+	if !strings.Contains(meta.Title, "今天又让后辈") {
+		t.Fatalf("merged title: %q", meta.Title)
+	}
+	if !isJPEGURL(meta.PosterURL) || !strings.Contains(meta.PosterURL, "/pics/cover/") {
+		t.Fatalf("poster should be javbus jpg: %q", meta.PosterURL)
+	}
+	if meta.Source != "getav+javbus" {
+		t.Fatalf("source: %q", meta.Source)
+	}
+	// 第二次走缓存，不再打源站
+	if _, err := p.Fetch(context.Background(), "SSIS-573"); err != nil {
+		t.Fatalf("fetch cached: %v", err)
+	}
+	if getavHits.Load() != 1 || busHits.Load() != 1 {
+		t.Fatalf("cache miss: getav=%d bus=%d", getavHits.Load(), busHits.Load())
+	}
+	// 两站都 404 → ErrJavNotFound 且负缓存
+	if _, err := p.Fetch(context.Background(), "ZZZZ-999"); !errors.Is(err, ErrJavNotFound) {
+		t.Fatalf("not found err: %v", err)
+	}
+	hits := getavHits.Load()
+	if _, err := p.Fetch(context.Background(), "ZZZZ-999"); !errors.Is(err, ErrJavNotFound) {
+		t.Fatalf("not found cached err: %v", err)
+	}
+	if getavHits.Load() != hits {
+		t.Fatal("negative cache not used")
+	}
+}
+
+func TestJavProviderGetav403CooldownFallsBackToJavBus(t *testing.T) {
+	busBody := readFixture(t, "javbus-ssis573.html")
+	var getavHits atomic.Int32
+	getavSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		getavHits.Add(1)
+		w.WriteHeader(http.StatusForbidden)
+	}))
+	defer getavSrv.Close()
+	busSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write(busBody)
+	}))
+	defer busSrv.Close()
+
+	p := NewJavProvider()
+	p.GetavBase = getavSrv.URL
+	p.JavBusBase = busSrv.URL
+	p.CacheDir = t.TempDir()
+	p.MinInterval = 0
+
+	meta, err := p.Fetch(context.Background(), "SSIS-573")
+	if err != nil || meta == nil || meta.Source != "javbus" {
+		t.Fatalf("fallback meta: %+v err=%v", meta, err)
+	}
+	// 冷却期内再抓别的番号不再打 getav
+	p.CacheDir = t.TempDir()
+	p.mem = map[string]javCacheEntry{}
+	if _, err := p.Fetch(context.Background(), "ABP-984"); err != nil {
+		t.Fatalf("cooldown fetch: %v", err)
+	}
+	if getavHits.Load() != 1 {
+		t.Fatalf("getav hit during cooldown: %d", getavHits.Load())
+	}
+}
