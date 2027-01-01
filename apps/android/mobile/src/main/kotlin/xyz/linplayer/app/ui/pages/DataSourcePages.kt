@@ -517,21 +517,6 @@ internal fun SourcePlayFailed(nav: NavController, raw: String, pos: Double, onCl
     SwitchSourceDialog(nav, src.str("server_id") ?: "", item, lineId, (ep.long("index") ?: 0L).toInt(), pos, onClose)
 }
 
-/** Emby 条目换到数据源(D525):按剧名 + 集序号找,Emby 服务器本身不在候选里。 */
-@Composable
-internal fun EmbySwitchSource(nav: NavController, itemId: String, onClose: () -> Unit) {
-    val app = LocalApp.current
-    var seed by remember { mutableStateOf<Triple<String, JsonObject, Int>?>(null) }
-    LaunchedEffect(itemId) {
-        runCatching { app.call("emby.itemDetail", args("item_id" to itemId)).obj()!! }.onSuccess { d ->
-            val title = d.str("series_name")?.takeIf { it.isNotEmpty() } ?: d.str("name") ?: ""
-            val item = j("id" to itemId, "title" to title, "year" to (d.dbl("year") ?: 0.0))
-            seed = Triple(app.session.value?.server ?: "", item, (d.long("episode_no") ?: 0L).toInt())
-        }.onFailure { app.report(it); onClose() }
-    }
-    seed?.let { (server, item, idx) -> SwitchSourceDialog(nav, server, item, "", idx, 0.0, onClose) }
-}
-
 // ---------------------------------------------------------------- 收藏 / 历史(D326 D430 D431 D333)
 
 /** 全部数据源收藏,按来源分组;来源已删的仍显示但点不开。 */

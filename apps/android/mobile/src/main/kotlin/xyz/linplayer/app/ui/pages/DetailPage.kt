@@ -137,7 +137,7 @@ internal fun arOf(v: Version?): Float {
  */
 @Composable
 fun DetailPage(nav: NavController, entry: NavBackStackEntry) {
-    var switching by remember { mutableStateOf(false) }
+    var qualityPicking by remember { mutableStateOf(false) }
     val route = entry.toRoute<Route.Detail>()
     var currentItemId by rememberSaveable(route.itemId) { mutableStateOf(route.itemId) }
     val app = LocalApp.current
@@ -146,7 +146,6 @@ fun DetailPage(nav: NavController, entry: NavBackStackEntry) {
     val c = Lp.colors
     val scope = rememberCoroutineScope()
     val list = rememberLazyListState()
-    if (switching) EmbySwitchSource(nav, currentItemId) { switching = false }
 
     var detail by remember(currentItemId) { mutableStateOf<Block<JsonObject>>(Block.Loading) }
     var versions by remember(currentItemId) { mutableStateOf<List<Version>>(emptyList()) }
@@ -173,6 +172,8 @@ fun DetailPage(nav: NavController, entry: NavBackStackEntry) {
     var lineOptions by remember { mutableStateOf<List<Pair<Int, String>>>(emptyList()) }
     var activeLineIdx by remember { mutableIntStateOf(0) }
     var lineLabel by remember { mutableStateOf<String?>(null) }
+    /** 当前条目路径:标签行画质判定靠它认「精品4K」库(STRM 媒体流是桩数据,高度不可信)。 */
+    var currentPath by remember(currentItemId) { mutableStateOf<String?>(null) }
 
     // 详情与 itemMedia 并行;相似推荐并发;分集在拿到 series_id 后并发拉取
     LaunchedEffect(currentItemId) {
@@ -310,6 +311,29 @@ fun DetailPage(nav: NavController, entry: NavBackStackEntry) {
         )
     }
 
+    // 选择画质:同番号多份(普通版/精品4K)切换,点选直达播放并带续播进度
+    if (qualityPicking) {
+        QualityPickerDialog(
+            currentItemId = currentItemId,
+            currentTitle = title,
+            currentResumeSecs = d.dbl("resume_secs") ?: 0.0,
+            onClose = { qualityPicking = false },
+            onPlay = { id, name, resume ->
+                nav.navigate(Route.Player(itemId = id, title = name, resumeSecs = resume))
+            },
+        )
+    }
+    LaunchedEffect(currentItemId, title) {
+        val code = xyz.linplayer.app.ui.player.extractJavCode(title) ?: return@LaunchedEffect
+        currentPath = runCatching {
+            app.call(
+                "emby.search",
+                args("query" to code, "types" to jsonArrayOf(listOf("Movie")), "limit" to 50),
+            ).arr().mapNotNull { it.obj() }
+                .firstOrNull { it.str("id") == currentItemId }?.str("path")
+        }.getOrNull()
+    }
+
     val onToggleFavorite: () -> Unit = {
         scope.launch {
             val want = !favorite
@@ -413,8 +437,14 @@ fun DetailPage(nav: NavController, entry: NavBackStackEntry) {
                         d.strList("tags").take(6).map { Triple("tag", it, it) } +
                         d.namedList("studios").take(3).map { Triple("studio", it.second, it.first) }
                 }
-                val plainTags = remember(d) {
-                    listOfNotNull(d.str("official_rating"), d.str("status"))
+                val plainTags = remember(d, ver, currentPath) {
+                    // 当前画质标签,与画质选择列表同一套判定(路径含4K优先,其次分辨率)
+                    val q = qualityLabel(
+                        currentPath ?: d.str("file_name"),
+                        title + " " + (ver?.name ?: ""),
+                        ver?.of("Video")?.firstOrNull()?.height,
+                    ).takeIf { it != "未知画质" }
+                    listOfNotNull(q, d.str("official_rating"), d.str("status"))
                 }
                 val videoBadges = remember(ver) { videoQualityBadges(ver) }
 
@@ -484,7 +514,7 @@ fun DetailPage(nav: NavController, entry: NavBackStackEntry) {
                         }
                     }
 
-                    // 主播放按钮 + 轻量动作（收藏 / 已看 / 下载 / [同看] / 换源）
+                    // 主播放按钮 + 轻量动作（收藏 / 已看 / 下载 / [同看] / 画质）
                     item("actions") {
                         Anchored(PluginAnchors.DETAIL_ACTIONS) {
                             if (isBoxSet) return@Anchored
@@ -564,7 +594,7 @@ fun DetailPage(nav: NavController, entry: NavBackStackEntry) {
                                     onPlayed = onTogglePlayed,
                                     onDownload = onDownload,
                                     onWatchParty = onCreateWatchParty,
-                                    onSwitchSource = { switching = true },
+                                    onPickQuality = { qualityPicking = true },
                                 )
                             }
                         }

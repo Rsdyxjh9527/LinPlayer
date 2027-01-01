@@ -14,6 +14,8 @@ import xyz.linplayer.app.data.Session
 import xyz.linplayer.app.data.UiPrefs
 import xyz.linplayer.app.ui.components.dialogWidth
 import xyz.linplayer.app.ui.pages.facetParam
+import xyz.linplayer.app.ui.pages.libraryLabel
+import xyz.linplayer.app.ui.pages.qualityLabel
 import xyz.linplayer.app.ui.pages.needRefetch
 import xyz.linplayer.app.ui.player.SubStyle
 import xyz.linplayer.app.ui.pages.Stream
@@ -737,5 +739,17 @@ class LogicTest {
         assertEquals("studio_ids", facetParam("studio"))
         // 认不出的一律当类型 —— 总比往 query 里放一个核心层不认识的键强
         assertEquals("genres", facetParam("没这一档"))
+    }
+
+    @Test
+    fun qualityLabelByPathAndHeight() {
+        // 精品4K 库路径优先于桩数据的媒体流高度
+        assertEquals("4K", qualityLabel("/media/日产系/精品4K/[SSIS-573] x/SSIS-573.strm", "SSIS-573", 1080))
+        assertEquals("4K", qualityLabel(null, "SSIS-573", 2160))
+        assertEquals("1080P", qualityLabel("/media/日产系/miru/[SSIS-573] x/SSIS-573.strm", "SSIS-573", 1080))
+        assertEquals("720P", qualityLabel(null, "x", 720))
+        assertEquals("未知画质", qualityLabel(null, "x", null))
+        assertEquals("精品4K", libraryLabel("/media/日产系/精品4K/[SSIS-573] x/SSIS-573.strm"))
+        assertEquals("miru", libraryLabel("/media/日产系/miru/[SSIS-573] x/SSIS-573.strm"))
     }
 }

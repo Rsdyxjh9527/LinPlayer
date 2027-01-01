@@ -225,7 +225,7 @@ internal fun DetailPlayButton(
     }
 }
 
-/** 单排轻量图标动作：收藏（红心）、已看（绿勾）、下载、[同看（仅 UHD 原生）]、换源。 */
+/** 单排轻量图标动作：收藏（红心）、已看（绿勾）、下载、[同看（仅 UHD 原生）]、画质。 */
 @Composable
 internal fun DetailActionRow(
     favorite: Boolean,
@@ -236,7 +236,7 @@ internal fun DetailActionRow(
     onPlayed: () -> Unit,
     onDownload: () -> Unit,
     onWatchParty: () -> Unit = {},
-    onSwitchSource: () -> Unit,
+    onPickQuality: () -> Unit,
 ) {
     val c = Lp.colors
     Row(
@@ -284,12 +284,12 @@ internal fun DetailActionRow(
             )
         }
         MonoActionButton(
-            icon = LpIcons.search,
-            label = "换源",
+            icon = LpIcons.aspect,
+            label = "画质",
             active = false,
             activeTint = c.fg,
             compact = showWatchParty,
-            onClick = onSwitchSource,
+            onClick = onPickQuality,
         )
     }
 }

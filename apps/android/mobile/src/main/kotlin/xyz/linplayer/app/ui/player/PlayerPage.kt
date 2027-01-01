@@ -313,6 +313,7 @@ fun PlayerPage(nav: NavController, entry: NavBackStackEntry) {
                 put("item_id", activeItemId)
                 put("engine", engine)
                 if (activeItemId == route.itemId) route.versionId?.let { put("media_source_id", it) }
+                if (route.resumeSecs > 0) put("resume_secs", route.resumeSecs)
             }
             val r = app.call("player.play", args(*a.toList().toTypedArray())).obj()
             val url = r.str("play_url")
@@ -321,7 +322,7 @@ fun PlayerPage(nav: NavController, entry: NavBackStackEntry) {
                     failReason = "未获取到播放地址"
                     openFailed = true
                 } else {
-                    exo.load(url, r.dbl("resume_secs") ?: 0.0, if (subOff) null else r?.get("external_subs"))
+                    exo.load(url, r.dbl("resume_secs") ?: route.resumeSecs, if (subOff) null else r?.get("external_subs"))
                     exoLoadTick++
                     if (!subOff) loadExternalAss(app, r?.get("external_subs"))
                     scope.launch { delay(8_000); loadEmbeddedFonts(url) }

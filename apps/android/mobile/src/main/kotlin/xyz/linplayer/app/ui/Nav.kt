@@ -70,6 +70,8 @@ object Route {
         val ar: Float = 0f,
         /** 数据源播放:`{server_id, item, line_id, episode_id}` 的 JSON 原文。非空时走 source.playItem。 */
         val src: String? = null,
+        /** 指定起播位置(秒)。切画质时带上另一份的续播进度;0 = 用该条目自己的进度。 */
+        val resumeSecs: Double = 0.0,
     )
     @Serializable data object AddServer                                       // U1.2 的「添加」版式
     @Serializable data object AddCloudDrive                                   // 添加网盘（扫码/账密/短信/Cookie/Token）
