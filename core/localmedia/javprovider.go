@@ -48,6 +48,9 @@ type JavMeta struct {
 	RuntimeSecs   float64  `json:"runtime_secs,omitempty"`
 	PosterURL     string   `json:"poster_url,omitempty"`
 	Source        string   `json:"source,omitempty"` // getav | javbus | getav+javbus
+	// PosterDMMChecked 已探过 DMM 替代封面（探不到也记，避免每轮扫描
+	// 对非 DMM 系厂牌反复打 pics.dmm.co.jp）。
+	PosterDMMChecked bool `json:"poster_dmm_checked,omitempty"`
 }
 
 // ErrJavNotFound 两站都查无此番号（或页面无元数据）。
@@ -59,8 +62,11 @@ const (
 	javGetavInterval = 2500 * time.Millisecond
 	javBusInterval   = 1000 * time.Millisecond
 	javGetavCooldown = 3 * time.Minute
-	javBrowserUA     = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
-	javMaxBodyBytes  = 4 << 20
+	// javIncompleteRetryTTL 未刮全（日文标题/封面不可用）缓存的重抓间隔：
+	// getav 风控恢复后下轮扫描能升级中文，又不每轮打源站。
+	javIncompleteRetryTTL = 10 * time.Minute
+	javBrowserUA          = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
+	javMaxBodyBytes       = 4 << 20
 )
 
 // JavProvider 番号元数据抓取器。网络请求全局串行（mu），天然防风控并发。
@@ -112,9 +118,11 @@ func (p *JavProvider) interval(def time.Duration) time.Duration {
 	return def
 }
 
-// Fetch 按番号抓元数据：缓存命中直接返回；getav 主源，缺字段/JPG 封面
-// 由 JavBus 补；getav 风控冷却期跳过它只用 JavBus。两站都无返回
-// ErrJavNotFound；网络类失败返回普通 error（调用方保留裸条目下次重试）。
+// Fetch 按番号抓元数据：缓存命中且刮全直接返回；未刮全（JavBus 日文
+// 标题/封面不可用）的缓存过 javIncompleteRetryTTL 后重抓升级，失败回退
+// 缓存。getav 主源，缺字段/JPG 封面由 JavBus 补；getav 风控冷却期跳过
+// 它只用 JavBus。两站都无返回 ErrJavNotFound；网络类失败返回普通
+// error（调用方保留裸条目下次重试）。
 func (p *JavProvider) Fetch(ctx context.Context, code string) (*JavMeta, error) {
 	code = strings.ToUpper(strings.TrimSpace(code))
 	if code == "" {
@@ -129,15 +137,77 @@ func (p *JavProvider) Fetch(ctx context.Context, code string) (*JavMeta, error) 
 		}
 		if ent.Meta != nil {
 			cp := *ent.Meta
-			// 旧缓存里只有 AVIF 封面（安卓解码不稳、真机空白）：
-			// 顺手探一次 DMM JPG 替代，成功就更新缓存。
-			if isAVIFURL(cp.PosterURL) && p.upgradePosterToDMM(ctx, &cp) {
-				p.cachePut(code, javCacheEntry{At: time.Now().Unix(), Meta: &cp})
+			if javMetaUsable(&cp) || time.Since(time.Unix(ent.At, 0)) < javIncompleteRetryTTL {
+				if p.maybeUpgradePoster(ctx, &cp) {
+					p.cachePut(code, javCacheEntry{At: ent.At, Meta: &cp})
+				}
+				return &cp, nil
 			}
-			return &cp, nil
+			// 未刮全且缓存已旧：重抓升级（getav 恢复后标题变中文）；
+			// 重抓失败不丢已有元数据，回退缓存。
+			meta, err := p.fetchFresh(ctx, code)
+			if err != nil || meta == nil {
+				if p.maybeUpgradePoster(ctx, &cp) {
+					p.cachePut(code, javCacheEntry{At: ent.At, Meta: &cp})
+				}
+				return &cp, nil
+			}
+			p.cachePut(code, javCacheEntry{At: time.Now().Unix(), Meta: meta})
+			out := *meta
+			return &out, nil
 		}
 	}
 
+	meta, err := p.fetchFresh(ctx, code)
+	if err != nil {
+		return nil, err
+	}
+	p.cachePut(code, javCacheEntry{At: time.Now().Unix(), Meta: meta})
+	cp := *meta
+	return &cp, nil
+}
+
+// javMetaUsable 元数据是否刮全：封面可用（非空非 AVIF）且标题无假名
+// （JavBus 日文标题算未刮全，待 getav 恢复升级中文）。
+func javMetaUsable(m *JavMeta) bool {
+	return m != nil && m.PosterURL != "" && !isAVIFURL(m.PosterURL) && !hasKana(m.Title)
+}
+
+// hasKana 标题含平假名/片假名即日文标题。
+func hasKana(s string) bool {
+	for _, r := range s {
+		if (r >= 0x3040 && r <= 0x30FF) || (r >= 0x31F0 && r <= 0x31FF) {
+			return true
+		}
+	}
+	return false
+}
+
+// posterNeedsDMM 封面为空/非 JPG/JavBus 防盗链图时探 DMM 官方 JPG
+// 替代（MIDV-236 真机：JavBus 封面空白，DMM 图实测存在）。
+func posterNeedsDMM(u string) bool {
+	if u == "" || !isJPEGURL(u) {
+		return true
+	}
+	host := ""
+	if parsed, err := url.Parse(u); err == nil {
+		host = strings.ToLower(parsed.Hostname())
+	}
+	return host == "javbus.com" || strings.HasSuffix(host, ".javbus.com")
+}
+
+// maybeUpgradePoster 需要且未探过时探 DMM 替代；返回缓存是否需更新。
+func (p *JavProvider) maybeUpgradePoster(ctx context.Context, meta *JavMeta) bool {
+	if meta.PosterDMMChecked || !posterNeedsDMM(meta.PosterURL) {
+		return false
+	}
+	meta.PosterDMMChecked = true
+	p.upgradePosterToDMM(ctx, meta)
+	return true
+}
+
+// fetchFresh 不查缓存真抓一轮（getav 主源 + JavBus 补缺 + DMM 封面替代）。
+func (p *JavProvider) fetchFresh(ctx context.Context, code string) (*JavMeta, error) {
 	var meta *JavMeta
 	var getavErr error
 	if time.Now().Before(p.getavCooldownTo) {
@@ -173,15 +243,10 @@ func (p *JavProvider) Fetch(ctx context.Context, code string) (*JavMeta, error) 
 		}
 	}
 
-	// getav 封面常是 AVIF（SSIS-573 实测），JavBus 又被年龄验证挡时
-	// 只剩 AVIF，安卓 Coil 解码不稳表现为封面空白。探 DMM 官方 JPG
-	// 封面替代，探到才换，探不到保留 AVIF。
-	if isAVIFURL(meta.PosterURL) {
-		p.upgradePosterToDMM(ctx, meta)
-	}
-	p.cachePut(code, javCacheEntry{At: time.Now().Unix(), Meta: meta})
-	cp := *meta
-	return &cp, nil
+	// 封面为空/AVIF/JavBus 防盗链图：探 DMM 官方 JPG 替代，
+	// 探到才换，探不到保留原封面（白名单已登记 JavBus 图床）。
+	p.maybeUpgradePoster(ctx, meta)
+	return meta, nil
 }
 
 // mergeJavMeta 用补源填主源缺失字段；封面优先 JPG。

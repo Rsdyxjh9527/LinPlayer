@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func readFixture(t *testing.T, name string) []byte {
@@ -214,5 +215,65 @@ func TestJavProviderAVIFPosterUpgradesToDMM(t *testing.T) {
 	}
 	if javMetaComplete(&MovieItem{PosterURL: "https://x/a.avif", Genres: []string{"a"}}) {
 		t.Fatal("AVIF poster must not count as complete")
+	}
+}
+
+// JavBus 防盗链封面也要探 DMM 替代（MIDV-236 真机空白，DMM 图存在）；
+// 日文标题缓存过期后重抓升级中文，失败回退缓存。
+func TestJavProviderJavBusPosterDMMAndIncompleteCacheRefetch(t *testing.T) {
+	getavBody := readFixture(t, "getav-ssis573.html")
+	busBody := readFixture(t, "javbus-ssis573.html")
+	var getavHits atomic.Int32
+	getavSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		getavHits.Add(1)
+		_, _ = w.Write(getavBody)
+	}))
+	defer getavSrv.Close()
+	// 真机 JavBus 封面在 pics.javbus.com 图床，fixture 里改成绝对地址
+	busBody = []byte(strings.ReplaceAll(string(busBody),
+		"/pics/cover/8x2z_b.jpg", "https://pics.javbus.com/cover/8x2z_b.jpg"))
+	busSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write(busBody)
+	}))
+	defer busSrv.Close()
+	dmmSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte{0xFF, 0xD8, 0xFF, 0xE0, 0, 0})
+	}))
+	defer dmmSrv.Close()
+
+	p := NewJavProvider()
+	p.GetavBase = getavSrv.URL
+	p.JavBusBase = busSrv.URL
+	p.DMMBase = dmmSrv.URL
+	p.CacheDir = t.TempDir()
+	p.MinInterval = 0
+
+	// 预置旧缓存：JavBus 日文标题 + pics.javbus.com 封面，已过期
+	old := &JavMeta{
+		Code: "MIDV-236", Title: "大切な彼女がクラスのDQN達に",
+		PosterURL: "https://pics.javbus.com/cover/xxxx_b.jpg", Source: "javbus",
+	}
+	p.cachePut("MIDV-236", javCacheEntry{
+		At: time.Now().Add(-time.Hour).Unix(), Meta: old,
+	})
+	meta, err := p.Fetch(context.Background(), "MIDV-236")
+	if err != nil {
+		t.Fatalf("fetch: %v", err)
+	}
+	if getavHits.Load() == 0 {
+		t.Fatal("incomplete cache must refetch getav")
+	}
+	if hasKana(meta.Title) {
+		t.Fatalf("title should upgrade to Chinese, got %q", meta.Title)
+	}
+	if !strings.Contains(meta.PosterURL, "midv00236pl.jpg") {
+		t.Fatalf("poster should upgrade to DMM jpg, got %q", meta.PosterURL)
+	}
+	if javMetaComplete(&MovieItem{Title: "【MIDV-236】大切な彼女", PosterURL: "https://x/a.jpg"}) {
+		t.Fatal("kana title must not count as complete")
+	}
+	if !posterNeedsDMM("https://pics.javbus.com/cover/x_b.jpg") ||
+		posterNeedsDMM("https://pics.dmm.co.jp/digital/video/x/xpl.jpg") {
+		t.Fatal("posterNeedsDMM host判定错误")
 	}
 }

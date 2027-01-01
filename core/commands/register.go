@@ -74,9 +74,13 @@ func RegisterAll(version string) {
 // ★ 不登记就是「数据有、图没有」：海报墙条目都在，封面全空白。
 // JavBus 封面防盗链必须带站内 Referer；getav 封面在 static.worldstatic.com。
 func registerJavImageOrigins() {
-	account.AllowImageOrigin("https://www.javbus.com", http.Header{
-		"Referer": {"https://www.javbus.com/"},
-	})
+	javbusHdr := http.Header{
+		"Referer":    {"https://www.javbus.com/"},
+		"User-Agent": {"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"},
+	}
+	account.AllowImageOrigin("https://www.javbus.com", javbusHdr)
+	// JavBus 封面实际图床子域（漏登记 = MIDV-236 真机封面空白）。
+	account.AllowImageOrigin("https://pics.javbus.com", javbusHdr)
 	// getav 封面图床带站内 Referer + 浏览器 UA，裸请求容易吃 403。
 	getavHdr := http.Header{
 		"Referer":    {"https://getav.co/"},
