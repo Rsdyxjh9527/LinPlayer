@@ -358,13 +358,6 @@ private fun MainShell() {
                                 )
                             }
                             lpScreen<Route.AddCloudDrive> { AddCloudDrivePage(nav) }
-                            lpScreen<Route.AddUhdServer> {
-                                GatePage(
-                                    onDone = { app.refreshSession(); nav.popBackStack() },
-                                    embedded = true,
-                                    initialMode = 2,
-                                )
-                            }
                             lpScreen<Route.Uhd> { UhdPage(nav) }
                             lpScreen<Route.Player> { PlayerPage(nav, it) }
                         }

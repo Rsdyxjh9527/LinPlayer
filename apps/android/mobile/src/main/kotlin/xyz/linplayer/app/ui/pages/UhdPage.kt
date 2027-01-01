@@ -251,11 +251,6 @@ fun UhdPage(nav: NavController) {
                         textAlign = TextAlign.Center,
                     )
                     Spacer(Modifier.height(Sp.x8))
-                    PrimaryButton(
-                        text = "添加 UHD 服务器",
-                        onClick = { nav.navigate(Route.AddUhdServer) },
-                        m = Modifier.fillMaxWidth(),
-                    )
                     LpButton(
                         text = "前往服务器管理",
                         onClick = { nav.navigate(Route.Servers) },
