@@ -531,4 +531,7 @@
 | [x] | `library.addVideo` | **新增** | `link, path?` | `{ok, type, status, message, job}` |
 | [x] | `library.addVideoStatus` | **新增** | `job` | `{ok, status, message, progress?}` |
 | [x] | `library.addFolders` | **新增** |  | `{ok, folders[]}` |
+| [x] | `library.scrapeNow` | **新增** |  | `{ok, job, status, message, already?}` |
+| [x] | `library.rescrape` | **新增** | `code` | `{ok, job, status, message, already?}` |
+| [x] | `library.scrapeStatus` | **新增** | `job` | `{ok, status, message, type, code?, elapsed_min?}` |
 <!-- END GENERATED -->

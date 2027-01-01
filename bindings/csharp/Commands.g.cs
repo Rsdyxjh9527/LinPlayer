@@ -443,6 +443,9 @@ public static class LinPlayerCommandNames
         "library.addVideo",
         "library.addVideoStatus",
         "library.addFolders",
+        "library.scrapeNow",
+        "library.rescrape",
+        "library.scrapeStatus",
     ];
 }
 
@@ -1252,7 +1255,7 @@ public static class LinPlayerCommandsExtensions
     public static Task<JsonElement> ClouddriveSetSpace(this ILinPlayerCommands c, object? args = null, CancellationToken ct = default)
         => c.CallAsync("clouddrive.setSpace", args, ct);
 
-    // ---- 在线字幕 · subtitles.* (16 条) ----
+    // ---- 在线字幕 · subtitles.* (19 条) ----
     public static Task<JsonElement> SubtitlesSearch(this ILinPlayerCommands c, object? args = null, CancellationToken ct = default)
         => c.CallAsync("subtitles.search", args, ct);
     public static Task<JsonElement> SubtitlesExpand(this ILinPlayerCommands c, object? args = null, CancellationToken ct = default)
@@ -1285,4 +1288,10 @@ public static class LinPlayerCommandsExtensions
         => c.CallAsync("library.addVideoStatus", args, ct);
     public static Task<JsonElement> LibraryAddFolders(this ILinPlayerCommands c, object? args = null, CancellationToken ct = default)
         => c.CallAsync("library.addFolders", args, ct);
+    public static Task<JsonElement> LibraryScrapeNow(this ILinPlayerCommands c, object? args = null, CancellationToken ct = default)
+        => c.CallAsync("library.scrapeNow", args, ct);
+    public static Task<JsonElement> LibraryRescrape(this ILinPlayerCommands c, object? args = null, CancellationToken ct = default)
+        => c.CallAsync("library.rescrape", args, ct);
+    public static Task<JsonElement> LibraryScrapeStatus(this ILinPlayerCommands c, object? args = null, CancellationToken ct = default)
+        => c.CallAsync("library.scrapeStatus", args, ct);
 }

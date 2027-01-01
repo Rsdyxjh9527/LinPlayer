@@ -16,6 +16,9 @@ func RegisterCommands() {
 	bus.Register("library.addVideo", cmdAddVideo)
 	bus.Register("library.addVideoStatus", cmdAddVideoStatus)
 	bus.Register("library.addFolders", cmdAddFolders)
+	bus.Register("library.scrapeNow", cmdScrapeNow)
+	bus.Register("library.rescrape", cmdRescrape)
+	bus.Register("library.scrapeStatus", cmdScrapeStatus)
 }
 
 type deleteRequest struct {
