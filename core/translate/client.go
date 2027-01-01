@@ -410,8 +410,14 @@ func parseBatchReply(raw string, expected []BatchItem) (map[int]string, error) {
 	if err := json.Unmarshal([]byte(candidate), &rows); err != nil {
 		// 兼容对象包装：{"items": [...]} 或 {"translations": [...]}
 		var wrapper struct {
-			Items        []struct{ ID any; T, Text string } `json:"items"`
-			Translations []struct{ ID any; T, Text string } `json:"translations"`
+			Items []struct {
+				ID      any
+				T, Text string
+			} `json:"items"`
+			Translations []struct {
+				ID      any
+				T, Text string
+			} `json:"translations"`
 		}
 		if err2 := json.Unmarshal([]byte(candidate), &wrapper); err2 == nil {
 			src := wrapper.Items

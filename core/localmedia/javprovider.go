@@ -528,6 +528,22 @@ func normalizeStudio(s string) string {
 	switch strings.ToUpper(s) {
 	case "S1 NO.1 STYLE", "エスワン":
 		return "S1"
+	case "ムーディーズ", "MOODYZ DIVA":
+		return "MOODYZ"
+	case "アイデアポケット":
+		return "IDEA POCKET"
+	case "プレステージ":
+		return "PRESTIGE"
+	case "マドンナ":
+		return "Madonna"
+	case "アタッカーズ":
+		return "ATTACKERS"
+	case "ワンズファクトリー":
+		return "WANZ FACTORY"
+	case "ケイ・エム・プロデュース":
+		return "K.M.Produce"
+	case "エスワン ナンバーワンスタイル":
+		return "S1"
 	}
 	return s
 }

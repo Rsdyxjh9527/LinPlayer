@@ -159,16 +159,32 @@ func (m *ScanManager) processJavBatch(ctx context.Context, serverID string, file
 			movie.Versions = AggregateMultiVersions(movie.Versions, incoming)
 			movie.UpdatedAt = now
 		})
+		// 服务器补评分/简介 + 内置翻译升级（失败静默降级）。
+		m.enrichJavItem(ctx, serverID, itemID, code)
 		matched += len(dvs)
 	}
 	return matched, firstErr
 }
 
 // javMetaComplete 条目元数据是否已刮全。封面空/AVIF 不算全（安卓
-// 解码不稳真机空白）；标题含假名（JavBus 日文补源）也不算全，
-// 下一轮扫描重抓，getav 风控恢复后升级中文标题。
+// 解码不稳真机空白）；标题/标签/片商含假名或繁体也不算全，下一轮
+// 扫描重抓+翻译升级；缺评分/简介且服务器补缺已过重试期同样不算全
+// （补到落本地后即算全，服务器没了不影响已补数据）。
 func javMetaComplete(m *MovieItem) bool {
-	return m != nil && m.PosterURL != "" && !isAVIFURL(m.PosterURL) && !hasKana(m.Title)
+	if m == nil || m.PosterURL == "" || isAVIFURL(m.PosterURL) || hasKana(m.Title) {
+		return false
+	}
+	if anyNeedsTranslate(m.Genres) {
+		return false
+	}
+	if len(m.Studios) > 0 && needsTranslate(m.Studios[0].Name) &&
+		normalizeStudio(m.Studios[0].Name) == m.Studios[0].Name {
+		return false
+	}
+	if (m.Rating == 0 && !m.ManualRating) || m.Overview == "" {
+		return time.Since(time.Unix(m.ServerMetaCheckedAt, 0)) <= serverMetaRetryTTL
+	}
+	return true
 }
 
 // applyJavMeta 把抓取结果写进条目。标题存「【番号】中文标题」保字幕

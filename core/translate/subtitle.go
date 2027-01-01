@@ -460,9 +460,9 @@ func IsChineseTrackLang(lang string) bool {
 }
 
 // ShouldApplyPresetStyle 智能样式覆盖判定（SPEC §3.3）：
-//   1. 用户强制开启 ForceStyle -> true；
-//   2. 源字幕为非中文（轨道非中文且正文汉字占比 < 15%）且无复杂 ASS 特效 -> true；
-//   3. 否则保留原样式不覆盖 -> false。
+//  1. 用户强制开启 ForceStyle -> true；
+//  2. 源字幕为非中文（轨道非中文且正文汉字占比 < 15%）且无复杂 ASS 特效 -> true；
+//  3. 否则保留原样式不覆盖 -> false。
 func ShouldApplyPresetStyle(doc *Document, trackLang string, forceStyle bool) bool {
 	if forceStyle {
 		return true

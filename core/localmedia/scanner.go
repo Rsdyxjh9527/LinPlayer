@@ -33,8 +33,14 @@ type ScanManager struct {
 	TMDB  *TMDBClient
 	AI    *AIRecognizer
 	// Jav 番号元数据抓取器（115 源带番号文件走本地刮削分支）；nil 时懒初始化。
-	Jav              *JavProvider
-	javMu            sync.Mutex
+	Jav   *JavProvider
+	javMu sync.Mutex
+	// TranslateTexts 内置翻译钩子（commands 层注入 translate.SharedFree）；
+	// nil 时跳过翻译升级。失败保留原文。
+	TranslateTexts func(ctx context.Context, texts []string) ([]string, error)
+	// ServerMeta 服务器补缺钩子（commands 层注入 libraryops 中转调用）；
+	// 返回 (nil, nil) = 服务器库无此番号，error = 服务器不可达（静默降级）。
+	ServerMeta       func(ctx context.Context, code string) (*ServerJavMeta, error)
 	Rules            *CompiledRules
 	EmitEvent        func(name string, data any, mergeKey string)
 	ProgressThrottle time.Duration

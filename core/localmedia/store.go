@@ -108,34 +108,37 @@ type MediaIndex struct {
 
 // MovieItem 电影条目（可挂载多个 FileBinding 版本）。
 type MovieItem struct {
-	ID            string         `json:"id"`
-	TMDBID        int64          `json:"tmdb_id"`
+	ID     string `json:"id"`
+	TMDBID int64  `json:"tmdb_id"`
 	// Code 番号（软件内番号刮削条目，ID 为 jav:<番号>）；Category 分类
 	// 文件夹名（扫描根下一级，如演员文件夹/精品4K/其他）。
-	Code          string         `json:"code,omitempty"`
-	Category      string         `json:"category,omitempty"`
-	IMDBID        string         `json:"imdb_id,omitempty"`
-	Title         string         `json:"title"`
-	OriginalTitle string         `json:"original_title,omitempty"`
-	Overview      string         `json:"overview,omitempty"`
-	Tagline       string         `json:"tagline,omitempty"`
-	Year          int            `json:"year,omitempty"`
-	PremiereDate  string         `json:"premiere_date,omitempty"`
-	Rating        float64        `json:"rating,omitempty"`
+	Code          string  `json:"code,omitempty"`
+	Category      string  `json:"category,omitempty"`
+	IMDBID        string  `json:"imdb_id,omitempty"`
+	Title         string  `json:"title"`
+	OriginalTitle string  `json:"original_title,omitempty"`
+	Overview      string  `json:"overview,omitempty"`
+	Tagline       string  `json:"tagline,omitempty"`
+	Year          int     `json:"year,omitempty"`
+	PremiereDate  string  `json:"premiere_date,omitempty"`
+	Rating        float64 `json:"rating,omitempty"`
 	// ManualRating 评分是用户在软件里手改的：重刮/服务器补缺都不得覆盖。
-	ManualRating  bool           `json:"manual_rating,omitempty"`
-	RuntimeSecs   float64        `json:"runtime_secs,omitempty"`
-	Genres        []string       `json:"genres,omitempty"`
-	Tags          []string       `json:"tags,omitempty"`
-	Studios       []StudioInfo   `json:"studios,omitempty"`
-	People        []PersonCredit `json:"people,omitempty"`
-	PosterURL     string         `json:"poster_url,omitempty"`
-	BackdropURL   string         `json:"backdrop_url,omitempty"`
-	LocalPoster   string         `json:"local_poster,omitempty"`
-	LocalBackdrop string         `json:"local_backdrop,omitempty"`
-	AddedAt       int64          `json:"added_at"`
-	UpdatedAt     int64          `json:"updated_at"`
-	Versions      []FileBinding  `json:"versions"`
+	ManualRating bool `json:"manual_rating,omitempty"`
+	// ServerMetaCheckedAt 上次向服务器补评分/简介的时间（unix 秒），
+	// 查过后 24h 内不重复查（服务器缺简介的片子防每轮扫描都打）。
+	ServerMetaCheckedAt int64          `json:"server_meta_checked_at,omitempty"`
+	RuntimeSecs         float64        `json:"runtime_secs,omitempty"`
+	Genres              []string       `json:"genres,omitempty"`
+	Tags                []string       `json:"tags,omitempty"`
+	Studios             []StudioInfo   `json:"studios,omitempty"`
+	People              []PersonCredit `json:"people,omitempty"`
+	PosterURL           string         `json:"poster_url,omitempty"`
+	BackdropURL         string         `json:"backdrop_url,omitempty"`
+	LocalPoster         string         `json:"local_poster,omitempty"`
+	LocalBackdrop       string         `json:"local_backdrop,omitempty"`
+	AddedAt             int64          `json:"added_at"`
+	UpdatedAt           int64          `json:"updated_at"`
+	Versions            []FileBinding  `json:"versions"`
 }
 
 // SeriesItem 剧集条目。
@@ -212,14 +215,14 @@ type PersonCredit struct {
 
 // FileBinding 文件与媒体条目的绑定关系（SPEC §6.2）。
 type FileBinding struct {
-	FileID       string           `json:"file_id"`
-	RootID       string           `json:"root_id"`
-	RelPath      string           `json:"rel_path"`
-	FileName     string           `json:"file_name"`
-	SizeBytes    int64            `json:"size_bytes"`
-	ModTime      int64            `json:"mod_time"`
-	Fingerprint  string           `json:"fingerprint"`
-	AddedAt      int64            `json:"added_at"`
+	FileID      string `json:"file_id"`
+	RootID      string `json:"root_id"`
+	RelPath     string `json:"rel_path"`
+	FileName    string `json:"file_name"`
+	SizeBytes   int64  `json:"size_bytes"`
+	ModTime     int64  `json:"mod_time"`
+	Fingerprint string `json:"fingerprint"`
+	AddedAt     int64  `json:"added_at"`
 	// PickCode 115 下载票据，随绑定持久化，播放取直链时透传回驱动。
 	PickCode     string           `json:"pick_code,omitempty"`
 	ExternalSubs []string         `json:"external_subs,omitempty"`
