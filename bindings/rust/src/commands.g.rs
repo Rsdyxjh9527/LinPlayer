@@ -410,6 +410,8 @@ pub const ALL_COMMANDS: &[&str] = &[
     "subtitles.recall",
     "subtitles.forgetMemory",
     "library.deleteVideo",
+    "library.addVideo",
+    "library.addVideoStatus",
 ];
 
 /// 核心层命令的类型化包装。**生成的,不要手写。**
@@ -1614,7 +1616,7 @@ pub trait LinPlayerCommands {
         self.call("clouddrive.setSpace", args)
     }
 
-    // ---- 在线字幕 · subtitles.* (13 条) ----
+    // ---- 在线字幕 · subtitles.* (15 条) ----
     fn subtitles_search(&self, args: Value) -> Result<Value, Self::Error> {
         self.call("subtitles.search", args)
     }
@@ -1653,5 +1655,11 @@ pub trait LinPlayerCommands {
     }
     fn library_delete_video(&self, args: Value) -> Result<Value, Self::Error> {
         self.call("library.deleteVideo", args)
+    }
+    fn library_add_video(&self, args: Value) -> Result<Value, Self::Error> {
+        self.call("library.addVideo", args)
+    }
+    fn library_add_video_status(&self, args: Value) -> Result<Value, Self::Error> {
+        self.call("library.addVideoStatus", args)
     }
 }

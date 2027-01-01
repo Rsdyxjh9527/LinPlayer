@@ -188,6 +188,7 @@ fun HomePage(nav: NavController) {
     var showUnmatched by remember { mutableStateOf(false) }
     var rematchEntry by remember { mutableStateOf<UnmatchedEntry?>(null) }
     var showScrapeConfig by remember { mutableStateOf(false) }
+    var showAddVideo by remember { mutableStateOf(false) }
 
     LaunchedEffect(activeServerId, isLocalOrCloud, reload) {
         if (!isLocalOrCloud || activeServerId.isBlank()) {
@@ -496,6 +497,7 @@ fun HomePage(nav: NavController) {
                 activeAccount = activeAccount,
                 watchParty = wp,
                 onToggleServer = { pickServer = !pickServer },
+                onAddVideo = { showAddVideo = true },
                 onSearch = { nav.navigate(Route.Search()) },
                 onSettings = { nav.navigate(Route.Settings) },
             )
@@ -555,6 +557,9 @@ fun HomePage(nav: NavController) {
                     onApplied = { reload++ },
                 )
             }
+            if (showAddVideo) {
+                AddVideoSheet(onDismiss = { showAddVideo = false })
+            }
             if (showScrapeConfig && activeServerId.isNotBlank()) {
                 SourceScrapeConfigSheet(
                     serverId = activeServerId,
@@ -573,6 +578,7 @@ private fun HomeFloatingTopBar(
     activeAccount: Account?,
     watchParty: JsonObject?,
     onToggleServer: () -> Unit,
+    onAddVideo: () -> Unit,
     onSearch: () -> Unit,
     onSettings: () -> Unit,
 ) {
@@ -607,6 +613,11 @@ private fun HomeFloatingTopBar(
                     onClick = onToggleServer,
                 )
             }
+            TopBarCapsuleIcon(
+                icon = LpIcons.plus,
+                desc = "新增视频",
+                onClick = onAddVideo,
+            )
             TopBarCapsuleIcon(
                 icon = LpIcons.search,
                 desc = "搜索",
