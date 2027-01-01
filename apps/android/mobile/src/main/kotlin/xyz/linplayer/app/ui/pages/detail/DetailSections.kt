@@ -6,7 +6,11 @@ import xyz.linplayer.app.ui.components.Dim2
 import xyz.linplayer.app.ui.components.LpDialog
 import xyz.linplayer.app.ui.components.Hairline
 import xyz.linplayer.app.ui.Route
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import xyz.linplayer.app.data.arr
+import xyz.linplayer.app.data.obj
+import xyz.linplayer.app.data.str
 import androidx.navigation.NavController
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -650,6 +654,68 @@ internal fun DetailBottomSheets(
 ) {
     var confirmDelete by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
+    var confirmRescrape by remember { mutableStateOf(false) }
+    var rescraping by remember { mutableStateOf(false) }
+    var rescrapeJob by remember { mutableStateOf<String?>(null) }
+    var rescrapeStatusLine by remember { mutableStateOf("") }
+
+    // 单部重刮轮询:5 秒一次、上限 360 次(约 30 分钟)。完成后按番号搜新条目
+    // 切过去刷新详情(文件夹重建后条目 id 可能变);搜不到就提示退出重进。
+    LaunchedEffect(rescrapeJob) {
+        val j = rescrapeJob ?: return@LaunchedEffect
+        val code = xyz.linplayer.app.ui.player.extractJavCode(title).orEmpty()
+        var misses = 0
+        repeat(360) {
+            delay(5_000)
+            val res = runCatching { app.call("library.scrapeStatus", args("job" to j)) }
+                .getOrNull()?.obj()
+            if (res == null) {
+                if (++misses >= 3) rescrapeStatusLine = "暂时查不到进度,还在重试…(任务在服务器继续处理)"
+                return@repeat
+            }
+            misses = 0
+            val msg = res.str("message").orEmpty()
+            when (res.str("status")) {
+                "running" -> rescrapeStatusLine = msg
+                "done" -> {
+                    rescraping = false
+                    confirmRescrape = false
+                    rescrapeStatusLine = ""
+                    app.toast("$code 重新刮削完成", ToastKind.Ok)
+                    val found = runCatching {
+                        app.call(
+                            "emby.search",
+                            args("query" to code, "types" to jsonArrayOf(listOf("Movie")), "limit" to 50),
+                        ).arr().mapNotNull { it.obj() }
+                            .filter {
+                                xyz.linplayer.app.ui.player.extractJavCode(it.str("name") ?: "") == code
+                            }
+                    }.getOrDefault(emptyList())
+                    val target = found.firstOrNull {
+                        (it.str("path") ?: "").contains("精品4K") == currentIs4k
+                    } ?: found.firstOrNull()
+                    val newId = target?.str("id")
+                    if (!newId.isNullOrBlank() && newId != currentItemId) {
+                        onSelectItemId(newId)
+                    } else {
+                        scope.launch { app.refreshSession() }
+                        app.toast("退出详情页重新进入即可看到新封面与简介", ToastKind.Ok)
+                    }
+                    return@LaunchedEffect
+                }
+                "failed" -> {
+                    rescraping = false
+                    rescrapeStatusLine = msg.ifBlank { "重新刮削失败,原元数据未受影响" }
+                    return@LaunchedEffect
+                }
+                else -> if (msg.isNotBlank()) rescrapeStatusLine = msg
+            }
+        }
+        if (rescraping) {
+            rescraping = false
+            rescrapeStatusLine = "还在处理中(已等约 30 分钟),任务在服务器继续跑,稍后退出重进查看。"
+        }
+    }
     when (sheet) {
         "allEpisodes" -> AllEpisodesSheet(
             app = app,
@@ -699,6 +765,15 @@ internal fun DetailBottomSheets(
                 }
                 val deleteCode = xyz.linplayer.app.ui.player.extractJavCode(title)
                 if (deleteCode != null) {
+                    OptRow(
+                        label = "重新刮削",
+                        sub = "服务器重跑刮削流程更新封面、标题、评分与简介",
+                        onClick = {
+                            onDismissSheet()
+                            confirmRescrape = true
+                        },
+                    )
+                    Hairline(Modifier.padding(start = Sp.x16))
                     OptRow(
                         label = "删除视频",
                         sub = "同步删除 Emby 条目与 115 原文件（进回收站）",
@@ -761,6 +836,46 @@ internal fun DetailBottomSheets(
                     },
                 )
                 OptRow(label = "取消", onClick = { if (!deleting) confirmDelete = false })
+            }
+        }
+    }
+
+    if (confirmRescrape) {
+        val code = xyz.linplayer.app.ui.player.extractJavCode(title).orEmpty()
+        LpDialog({ if (!rescraping) confirmRescrape = false }, "重新刮削") {
+            Column {
+                Dim2(
+                    "服务器将备份 $code 的旧元数据后重跑刮削全流程(封面、中文标题、评分、简介、剧照),有 4K 版会同步更新。115 原文件不动;重刮失败会自动恢复原元数据。整个过程几分钟到十几分钟。",
+                )
+                if (rescrapeStatusLine.isNotBlank()) {
+                    Spacer(Modifier.height(Sp.x12))
+                    Dim2(rescrapeStatusLine)
+                }
+                Spacer(Modifier.height(Sp.x16))
+                OptRow(
+                    label = if (rescraping) "重新刮削中…" else "确认重新刮削",
+                    sub = "期间可关闭弹窗,任务在服务器继续跑",
+                    onClick = {
+                        if (rescraping) return@OptRow
+                        rescraping = true
+                        rescrapeStatusLine = "正在通知服务器开始重新刮削…"
+                        scope.launch {
+                            runCatching {
+                                app.call("library.rescrape", args("code" to code)).obj()
+                            }.onSuccess { res ->
+                                rescrapeStatusLine = res?.str("message").orEmpty()
+                                    .ifBlank { "已开始重新刮削…" }
+                                rescrapeJob = res?.str("job")
+                                if (rescrapeJob.isNullOrBlank()) rescraping = false
+                            }.onFailure {
+                                rescraping = false
+                                rescrapeStatusLine = ""
+                                app.report(it)
+                            }
+                        }
+                    },
+                )
+                OptRow(label = "关闭", onClick = { confirmRescrape = false })
             }
         }
     }

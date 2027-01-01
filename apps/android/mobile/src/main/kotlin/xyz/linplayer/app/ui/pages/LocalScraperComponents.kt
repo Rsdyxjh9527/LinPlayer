@@ -36,6 +36,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -982,6 +983,11 @@ internal fun ScraperSettingsPanel() {
     var rulesUpdatedAt by remember { mutableStateOf(0L) }
     var showAiPicker by remember { mutableStateOf(false) }
 
+    // 服务器刮削(立即刮削入库):触发后轮询 job 状态,面板内显示进度与结果摘要
+    var scrapeJob by remember { mutableStateOf<String?>(null) }
+    var scrapeRunning by remember { mutableStateOf(false) }
+    var scrapeStatusLine by remember { mutableStateOf("") }
+
     fun applySettingsObj(o: JsonObject?) {
         if (o == null) return
         threads = (o.long("threads") ?: 2L).toInt().coerceIn(2, 12)
@@ -996,6 +1002,45 @@ internal fun ScraperSettingsPanel() {
         loading = true
         applySettingsObj(runCatching { app.call("localmedia.getSettings") }.getOrNull().obj())
         loading = false
+    }
+
+    // 服务器刮削轮询:5 秒一次、上限 360 次(约 30 分钟);离开面板即取消,任务在服务器继续跑。
+    LaunchedEffect(scrapeJob) {
+        val j = scrapeJob ?: return@LaunchedEffect
+        var misses = 0
+        repeat(360) {
+            delay(5_000)
+            val res = runCatching { app.call("library.scrapeStatus", args("job" to j)) }
+                .getOrNull()?.obj()
+            if (res == null) {
+                if (++misses >= 3) scrapeStatusLine = "暂时查不到进度,还在重试…(任务在服务器继续处理)"
+                return@repeat
+            }
+            misses = 0
+            val msg = res.str("message").orEmpty()
+            when (res.str("status")) {
+                "running" -> {
+                    val mins = res.long("elapsed_min") ?: 0L
+                    scrapeStatusLine = msg + if (mins > 0) "(已运行 $mins 分钟)" else ""
+                }
+                "done" -> {
+                    scrapeRunning = false
+                    scrapeStatusLine = msg
+                    app.toast("服务器刮削完成,刷新媒体库即可看到", ToastKind.Ok)
+                    return@LaunchedEffect
+                }
+                "failed" -> {
+                    scrapeRunning = false
+                    scrapeStatusLine = msg.ifBlank { "刮削失败,请稍后重试" }
+                    return@LaunchedEffect
+                }
+                else -> if (msg.isNotBlank()) scrapeStatusLine = msg
+            }
+        }
+        if (scrapeRunning) {
+            scrapeRunning = false
+            scrapeStatusLine = "还在处理中(已等约 30 分钟),任务在服务器继续跑,稍后刷新媒体库查看。"
+        }
     }
 
     fun saveSettings(
@@ -1037,6 +1082,41 @@ internal fun ScraperSettingsPanel() {
             repeat(3) { Skeleton(Modifier.fillMaxWidth().height(56.dp), LpRadius.panel) }
         }
         return
+    }
+
+    GroupLabel("服务器刮削")
+    SettingsGroup(Modifier.padding(horizontal = Sp.x16)) {
+        Column(
+            Modifier.fillMaxWidth().padding(Sp.x16),
+            verticalArrangement = Arrangement.spacedBy(Sp.x10),
+        ) {
+            Dim3("在 115 里加了新片不用等每日自动刮削,点一下服务器立即跑全流程入库(封面、中文标题、评分、简介、剧照)。")
+            PrimaryButton(
+                text = if (scrapeRunning) "刮削中…" else "立即刮削入库",
+                onClick = {
+                    if (scrapeRunning) return@PrimaryButton
+                    scrapeRunning = true
+                    scrapeStatusLine = "正在通知服务器开始刮削…"
+                    scope.launch {
+                        runCatching { app.call("library.scrapeNow", args()).obj() }
+                            .onSuccess { res ->
+                                scrapeStatusLine = res?.str("message").orEmpty()
+                                    .ifBlank { "已开始刮削入库…" }
+                                scrapeJob = res?.str("job")
+                                if (scrapeJob.isNullOrBlank()) scrapeRunning = false
+                            }
+                            .onFailure {
+                                scrapeRunning = false
+                                scrapeStatusLine = ""
+                                app.report(it)
+                            }
+                    }
+                },
+                m = Modifier.fillMaxWidth(),
+                loading = scrapeRunning,
+            )
+            if (scrapeStatusLine.isNotBlank()) Dim3(scrapeStatusLine)
+        }
     }
 
     GroupLabel("扫描与风控并发")
