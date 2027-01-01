@@ -21,13 +21,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.delay
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import xyz.linplayer.app.core.CoreException
 import xyz.linplayer.app.data.LocalApp
 import xyz.linplayer.app.data.ToastKind
 import xyz.linplayer.app.data.arr
-import xyz.linplayer.app.data.dbl
 import xyz.linplayer.app.data.obj
 import xyz.linplayer.app.data.str
 import xyz.linplayer.app.ui.components.BtnKind
@@ -42,11 +41,9 @@ import xyz.linplayer.app.ui.theme.Sp
 
 /**
  * 新增视频:粘贴磁力链接(提交 115 离线下载)或 115 分享链接(转存),
- * 服务器下载/转存后自动刮削入库。提交后每 5 秒轮询一次进度,最多约 10 分钟;
- * 关掉弹窗即停轮询(LaunchedEffect 随组合销毁取消),任务本身在服务器继续跑。
+ * 服务器下载/转存后自动刮削入库。进度状态与轮询在 AddVideoTask(全局),
+ * 关掉弹窗后顶部横幅继续显示进度,点横幅可重开本弹窗看详情。
  */
-
-private enum class AddPhase { Edit, Working, Done, Failed }
 
 private data class DetectedLink(val kind: String, val link: String) // kind: magnet / ed2k / share
 
@@ -94,11 +91,11 @@ fun AddVideoSheet(onDismiss: () -> Unit) {
     val c = Lp.colors
 
     var text by remember { mutableStateOf("") }
-    var phase by remember { mutableStateOf(AddPhase.Edit) }
     var submitting by remember { mutableStateOf(false) }
-    var job by remember { mutableStateOf<String?>(null) }
-    var statusLine by remember { mutableStateOf("") }
     var errorLine by remember { mutableStateOf<String?>(null) }
+    // 无 job 直接完成的提交(极少数)用本地完成行;有 job 的走全局任务状态
+    var localDoneLine by remember { mutableStateOf<String?>(null) }
+    val task by AddVideoTask.state.collectAsStateWithLifecycle()
 
     val detected = remember(text) { detectLink(text) }
     var folders by remember { mutableStateOf(listOf("/日产系", "/日产系/精品4K")) }
@@ -109,51 +106,10 @@ fun AddVideoSheet(onDismiss: () -> Unit) {
             .takeIf { it.isNotEmpty() }?.let { folders = it }
     }
 
-    // 轮询进度:5 秒一次、上限 120 次(约 10 分钟);弹窗关闭即取消。
-    LaunchedEffect(job) {
-        val j = job ?: return@LaunchedEffect
-        var misses = 0
-        repeat(120) {
-            delay(5_000)
-            val res = runCatching { app.call("library.addVideoStatus", args("job" to j)) }
-                .getOrNull()?.obj()
-            if (res == null) {
-                // 偶发查不到不判失败,继续轮询;连着查不到才提示一句。
-                if (++misses >= 3) statusLine = "暂时查不到进度,还在重试…(任务在服务器继续处理)"
-                return@repeat
-            }
-            misses = 0
-            val msg = res.str("message").orEmpty()
-            when (res.str("status")) {
-                "downloading" -> {
-                    val p = res.dbl("progress")
-                    val pct = p?.let { " ${if (it <= 1.0) (it * 100).toInt() else it.toInt()}%" }.orEmpty()
-                    statusLine = "下载中$pct" + if (msg.isNotBlank()) " · $msg" else ""
-                }
-                "ingesting" -> statusLine = "入库中(刮削整理)" + if (msg.isNotBlank()) " · $msg" else ""
-                "done" -> {
-                    phase = AddPhase.Done
-                    statusLine = (if (msg.isNotBlank()) "$msg。" else "") + "已入库,刷新首页即可看到。"
-                    app.toast("新增视频已入库,刷新首页即可看到", ToastKind.Ok)
-                    return@LaunchedEffect
-                }
-                "failed" -> {
-                    phase = AddPhase.Failed
-                    statusLine = if (msg.isNotBlank()) msg else "处理失败,请换个链接重试"
-                    return@LaunchedEffect
-                }
-                else -> if (msg.isNotBlank()) statusLine = msg
-            }
-        }
-        if (phase == AddPhase.Working) {
-            statusLine = "还在处理中(已等约 10 分钟),可先关闭,稍后刷新首页查看是否入库。"
-        }
-    }
-
     LpSheet(onDismiss = onDismiss, title = "新增视频") {
         Column {
-            when (phase) {
-                AddPhase.Edit -> {
+            when {
+                task == null && localDoneLine == null -> {
                     LpField(
                         value = text,
                         onChange = { text = it; errorLine = null },
@@ -220,18 +176,16 @@ fun AddVideoSheet(onDismiss: () -> Unit) {
                                     submitting = false
                                     val o = res.obj()
                                     val msg = o.str("message").orEmpty()
-                                    statusLine = when (o.str("status")) {
+                                    val line = when (o.str("status")) {
                                         "submitted" -> "已提交离线下载" + if (msg.isNotBlank()) " · $msg" else ""
                                         "saved" -> "已转存,等待入库" + if (msg.isNotBlank()) " · $msg" else ""
                                         else -> msg.ifBlank { "已提交,处理中…" }
                                     }
                                     val j = o.str("job").orEmpty()
                                     if (j.isBlank()) {
-                                        phase = AddPhase.Done
-                                        statusLine += "。刷新首页即可看到。"
+                                        localDoneLine = "$line。刷新首页即可看到。"
                                     } else {
-                                        phase = AddPhase.Working
-                                        job = j
+                                        AddVideoTask.start(app, j, line)
                                     }
                                 }.onFailure {
                                     submitting = false
@@ -247,21 +201,20 @@ fun AddVideoSheet(onDismiss: () -> Unit) {
                     )
                 }
 
-                AddPhase.Working, AddPhase.Done, AddPhase.Failed -> {
-                    Dim2(statusLine.ifBlank { "处理中…" })
-                    if (phase == AddPhase.Working) {
+                else -> {
+                    Dim2(task?.statusLine ?: localDoneLine ?: "处理中…")
+                    if (task?.phase == AddTaskPhase.Working) {
                         Spacer(Modifier.height(Sp.x8))
                         Dim2("可以关掉这个弹窗,任务会在服务器继续处理;入库后刷新首页即可看到。")
                     }
                     Spacer(Modifier.height(Sp.x16))
                     Row(Modifier.fillMaxWidth()) {
-                        if (phase == AddPhase.Failed) {
+                        if (task?.phase == AddTaskPhase.Failed) {
                             LpButton(
                                 text = "换个链接重试",
                                 onClick = {
-                                    phase = AddPhase.Edit
-                                    job = null
-                                    statusLine = ""
+                                    AddVideoTask.clear()
+                                    localDoneLine = null
                                 },
                                 m = Modifier.weight(1f),
                                 kind = BtnKind.Secondary,

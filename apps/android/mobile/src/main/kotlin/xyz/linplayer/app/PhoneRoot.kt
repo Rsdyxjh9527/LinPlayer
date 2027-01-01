@@ -57,6 +57,7 @@ import xyz.linplayer.app.ui.components.lpGlass
 import xyz.linplayer.app.ui.components.lpHazeSource
 import xyz.linplayer.app.ui.components.rememberLpHazeState
 import xyz.linplayer.app.ui.pages.AddCloudDrivePage
+import xyz.linplayer.app.ui.pages.AddVideoHost
 import xyz.linplayer.app.ui.pages.AggregatePage
 import xyz.linplayer.app.ui.pages.CalendarPage
 import xyz.linplayer.app.ui.pages.DetailPage
@@ -120,6 +121,7 @@ fun PhoneRoot(app: AppState) {
             }
             }
             xyz.linplayer.app.ui.plugin.PhonePluginDialog()
+            AddVideoHost()
             ToastHost()
             xyz.linplayer.app.ui.theme.ThemeFailedToast()
         }

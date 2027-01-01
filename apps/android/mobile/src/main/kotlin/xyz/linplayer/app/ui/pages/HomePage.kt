@@ -188,7 +188,6 @@ fun HomePage(nav: NavController) {
     var showUnmatched by remember { mutableStateOf(false) }
     var rematchEntry by remember { mutableStateOf<UnmatchedEntry?>(null) }
     var showScrapeConfig by remember { mutableStateOf(false) }
-    var showAddVideo by remember { mutableStateOf(false) }
 
     LaunchedEffect(activeServerId, isLocalOrCloud, reload) {
         if (!isLocalOrCloud || activeServerId.isBlank()) {
@@ -497,7 +496,7 @@ fun HomePage(nav: NavController) {
                 activeAccount = activeAccount,
                 watchParty = wp,
                 onToggleServer = { pickServer = !pickServer },
-                onAddVideo = { showAddVideo = true },
+                onAddVideo = { AddVideoTask.openSheet() },
                 onSearch = { nav.navigate(Route.Search()) },
                 onSettings = { nav.navigate(Route.Settings) },
             )
@@ -556,9 +555,6 @@ fun HomePage(nav: NavController) {
                     onDismiss = { rematchEntry = null },
                     onApplied = { reload++ },
                 )
-            }
-            if (showAddVideo) {
-                AddVideoSheet(onDismiss = { showAddVideo = false })
             }
             if (showScrapeConfig && activeServerId.isNotBlank()) {
                 SourceScrapeConfigSheet(
