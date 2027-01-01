@@ -34,6 +34,9 @@ type Item struct {
 	Type        string  `json:"type_"`
 	IsFolder    bool    `json:"is_folder"`
 	HasPrimary  bool    `json:"has_primary"`
+	// PrimaryImageTag 海报图标识:同一张封面在不同条目上 tag 相同,合集拼图靠它去重
+	// (4K 版复制普通版封面、同图多条目时只按番号去重挡不住)。
+	PrimaryImageTag *string `json:"primary_image_tag"`
 	RuntimeSecs float64 `json:"runtime_secs"`
 	ResumeSecs  float64 `json:"resume_secs"`
 
@@ -221,7 +224,8 @@ func nonEmpty(p *string) *string {
 }
 
 func fromRaw(r rawItem) Item {
-	_, hasPrimary := r.ImageTags["Primary"]
+	primaryTag, _ := r.ImageTags["Primary"].(string)
+	hasPrimary := primaryTag != ""
 	isFolder := (r.IsFolder != nil && *r.IsFolder) || r.CollectionType != nil
 
 	// 主版本(第一个 MediaSource)的规格,只为分集卡那行小字;没请求 Fields 时全 nil。
@@ -308,6 +312,7 @@ func fromRaw(r rawItem) Item {
 		Type:                  str(r.Type),
 		IsFolder:              isFolder,
 		HasPrimary:            hasPrimary,
+		PrimaryImageTag:       nonEmpty(&primaryTag),
 		RuntimeSecs:           float64(i64(r.RunTimeTicks)) / 1e7,
 		ResumeSecs:            float64(resumeTicks) / 1e7,
 		SeriesName:            nonEmpty(r.SeriesName),

@@ -52,12 +52,14 @@ import xyz.linplayer.app.data.Page
 import xyz.linplayer.app.data.ToastKind
 import xyz.linplayer.app.data.View
 import xyz.linplayer.app.data.arr
+import xyz.linplayer.app.data.args
 import xyz.linplayer.app.data.block
 import xyz.linplayer.app.data.bool
 import xyz.linplayer.app.data.keepState
 import xyz.linplayer.app.data.long
 import xyz.linplayer.app.data.obj
 import xyz.linplayer.app.data.str
+import xyz.linplayer.app.data.valueOrNull
 import xyz.linplayer.app.data.strList
 import xyz.linplayer.app.ui.Route
 import xyz.linplayer.app.ui.components.BlockBox
@@ -75,7 +77,6 @@ import xyz.linplayer.app.ui.components.LpIconButton
 import xyz.linplayer.app.ui.components.LpPill
 import xyz.linplayer.app.ui.components.LpScaffold
 import xyz.linplayer.app.ui.components.MediaCard
-import xyz.linplayer.app.ui.components.NetImage
 import xyz.linplayer.app.ui.components.PrimaryButton
 import xyz.linplayer.app.ui.components.SectionTitle
 import xyz.linplayer.app.ui.components.Skeleton
@@ -900,9 +901,21 @@ fun LibrariesPage(nav: NavController) {
     val app = LocalApp.current
     val c = Lp.colors
     var block by remember { mutableStateOf<Block<List<View>>>(Block.Loading) }
+    var covers by remember { mutableStateOf<Map<String, List<Item>>>(emptyMap()) }
     var reload by remember { mutableStateOf(0) }
     LaunchedEffect(reload) {
-        block = app.block("emby.views").map { View.list(it) }
+        val v = app.block("emby.views").map { View.list(it) }
+        block = v
+        // 合集封面自己拼(见 LibraryCover):每库多取候选去重补齐,限并发别一口气打满服务器
+        val sem = kotlinx.coroutines.sync.Semaphore(6)
+        v.valueOrNull?.forEach { view ->
+            launch {
+                sem.withPermit {
+                    val r = app.block("emby.listLatest", args("parent_id" to view.id, "limit" to 24))
+                    r.valueOrNull?.let { covers = covers + (view.id to Item.list(it)) }
+                }
+            }
+        }
     }
     LpScaffold(title = "媒体库", onBack = { nav.popBackStack() }) { pad ->
         BlockBox(block, { reload++ }) { views ->
@@ -924,10 +937,9 @@ fun LibrariesPage(nav: NavController) {
                         Column(
                             Modifier.pressable(onClick = { nav.navigate(Route.Library(v.id, v.name)) }),
                         ) {
-                            NetImage(
-                                url = app.viewImageUrl(v, 360),
-                                desc = v.name,
-                                m = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
+                            LibraryCover(
+                                app, v, covers[v.id],
+                                Modifier.fillMaxWidth().aspectRatio(16f / 9f),
                             )
                             Spacer(Modifier.height(Sp.x6))
                             Text(

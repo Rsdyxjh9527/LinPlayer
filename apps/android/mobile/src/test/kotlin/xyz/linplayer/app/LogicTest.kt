@@ -14,6 +14,7 @@ import xyz.linplayer.app.data.Session
 import xyz.linplayer.app.data.UiPrefs
 import xyz.linplayer.app.ui.components.dialogWidth
 import xyz.linplayer.app.ui.pages.facetParam
+import xyz.linplayer.app.ui.pages.libraryCollageItems
 import xyz.linplayer.app.ui.pages.libraryLabel
 import xyz.linplayer.app.ui.pages.qualityLabel
 import xyz.linplayer.app.ui.pages.needRefetch
@@ -751,5 +752,24 @@ class LogicTest {
         assertEquals("未知画质", qualityLabel(null, "x", null))
         assertEquals("精品4K", libraryLabel("/media/日产系/精品4K/[SSIS-573] x/SSIS-573.strm"))
         assertEquals("miru", libraryLabel("/media/日产系/miru/[SSIS-573] x/SSIS-573.strm"))
+    }
+
+    @Test
+    fun libraryCollageDedupesAndSkipsNoPoster() {
+        fun item(id: String, name: String, tag: String?, has: Boolean = true) =
+            Item(id = id, name = name, type = "Movie", hasPrimary = has, primaryImageTag = tag)
+        val items = listOf(
+            item("1", "SSIS-573 普通版", "a"),
+            item("2", "SSIS-573 4K版", "a"),          // 同番号同图,去重
+            item("3", "ABP-984 x", "a"),              // 不同番号但同图 tag,去重
+            item("4", "IPX-633 x", null, has = false),// 无封面跳过,不拼 NOW PRINTING
+            item("5", "IPX-177 x", "b"),
+            item("6", "IPX-534 x", "c"),
+            item("7", "IPX-580 x", "d"),
+            item("8", "IPX-811 x", "e"),
+        )
+        assertEquals(listOf("1", "5", "6", "7"), libraryCollageItems(items).map { it.id })
+        // 不足 4 张就少拼,不重复凑数
+        assertEquals(1, libraryCollageItems(items.take(4)).size)
     }
 }

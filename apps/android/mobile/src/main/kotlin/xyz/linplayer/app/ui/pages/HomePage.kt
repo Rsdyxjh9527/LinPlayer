@@ -459,7 +459,7 @@ fun HomePage(nav: NavController) {
                                 is Block.Loading -> ViewsCoverSkeleton()
                                 is Block.Ok -> if (v.value.isEmpty()) EmptyState(
                                     "这个账号下没有媒体库", "在服务器上建一个库,或者换一台服务器试试。",
-                                ) else ViewsCoverRow(v.value, app, nav)
+                                ) else ViewsCoverRow(v.value, latest, app, nav)
                                 is Block.Fail -> Unit
                             }
                         }
@@ -1009,9 +1009,8 @@ private fun RowBlock(
  * 无封面图时使用深色表面 + 居中图标兜底。
  */
 @Composable
-private fun ViewsCoverRow(views: List<View>, app: AppState, nav: NavController) {
+private fun ViewsCoverRow(views: List<View>, latest: Map<String, List<Item>>, app: AppState, nav: NavController) {
     val c = Lp.colors
-    val cardShape = RoundedCornerShape(LpRadius.card)
     Column(Modifier.fillMaxWidth()) {
         SectionTitle("媒体库", trailing = {
             Row(
@@ -1040,51 +1039,8 @@ private fun ViewsCoverRow(views: List<View>, app: AppState, nav: NavController) 
                             onClick = { nav.navigate(Route.Library(v.id, v.name)) },
                         ),
                 ) {
-                    val imgUrl = app.viewImageUrl(v, 360)
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(16f / 9f)
-                            .clip(cardShape)
-                            .background(c.s1),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (imgUrl.isNullOrEmpty()) {
-                            Icon(iconFor(v.collectionType), v.name, Modifier.size(28.dp), tint = c.fg2)
-                        } else {
-                            val painter = rememberAsyncImagePainter(imgUrl)
-                            val st by painter.state.collectAsState()
-                            val ready = st is AsyncImagePainter.State.Success
-                            val imgAlpha by animateFloatAsState(
-                                targetValue = if (ready) 1f else 0f,
-                                animationSpec = lpTween(LpDuration.med, LpEasing.standardDecelerate),
-                                label = "libCoverIn",
-                            )
-                            when (st) {
-                                is AsyncImagePainter.State.Error -> {
-                                    Box(
-                                        Modifier
-                                            .fillMaxSize()
-                                            .background(Brush.verticalGradient(listOf(c.s2, c.s1))),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Icon(iconFor(v.collectionType), v.name, Modifier.size(28.dp), tint = c.fg2)
-                                    }
-                                }
-                                else -> {
-                                    if (!ready) Skeleton(Modifier.fillMaxSize(), LpRadius.card)
-                                    Image(
-                                        painter = painter,
-                                        contentDescription = v.name,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .graphicsLayer { alpha = imgAlpha },
-                                    )
-                                }
-                            }
-                        }
-                    }
+                    // 合集封面自己拼(见 LibraryCover),候选复用首页已拉的每库最新列表
+                    LibraryCover(app, v, latest[v.id], Modifier.fillMaxWidth().aspectRatio(16f / 9f))
                     Spacer(Modifier.height(Sp.x6))
                     Text(
                         text = v.name,

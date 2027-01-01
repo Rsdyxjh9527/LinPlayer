@@ -56,6 +56,10 @@ data class Item(
     val name: String,
     val type: String,
     val isFolder: Boolean = false,
+    /** 有没有海报图。合集拼图跳过无封面条目,免得拼进 NOW PRINTING 占位。 */
+    val hasPrimary: Boolean = false,
+    /** 海报图标识,同图多条目 tag 相同,拼图去重用。 */
+    val primaryImageTag: String? = null,
     val runtimeSecs: Double = 0.0,
     val resumeSecs: Double = 0.0,
     val seriesName: String? = null,
@@ -99,6 +103,8 @@ data class Item(
                 name = o.str("name") ?: "",
                 type = o.str("type_") ?: "",
                 isFolder = o.bool("is_folder"),
+                hasPrimary = o.bool("has_primary"),
+                primaryImageTag = o.str("primary_image_tag")?.takeIf { it.isNotBlank() },
                 runtimeSecs = o.dbl("runtime_secs") ?: 0.0,
                 resumeSecs = o.dbl("resume_secs") ?: 0.0,
                 seriesName = o.str("series_name"),
