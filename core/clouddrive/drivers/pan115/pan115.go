@@ -516,6 +516,105 @@ func (d *Driver) resolvePlayOnce(ctx context.Context, c *http.Client, s *source.
 		pickCode = node.ID
 	}
 
+	// 主通道走 proapi 加密 downurl：网页端 files/download 对大文件
+	// （实测 8.6GB）报「文件大小超出限制，请使用115电脑端下载」，
+	// 加密通道无此限制（服务器侧已用同账号 9.18GB 文件验证取到直链）。
+	rp, status, err := d.resolvePlayChrome(ctx, c, s, node, pickCode)
+	if err == nil {
+		return rp, status, nil
+	}
+	if status == http.StatusUnauthorized {
+		return nil, status, err
+	}
+	// 加密通道失败换网页端接口兜底（小文件它够用），两个都失败才报错。
+	if werr := d.rl.Wait(ctx, s.ID); werr != nil {
+		return nil, status, err
+	}
+	rp2, status2, err2 := d.resolvePlayWeb(ctx, c, s, node, pickCode)
+	if err2 != nil {
+		return nil, status2, source.Msg("115 获取直链失败: %v（网页接口: %v）", err, err2)
+	}
+	return rp2, status2, nil
+}
+
+var m115KeyGen = m115GenerateKey
+
+// m115DecodeFn 可替换便于单测（真实响应由服务端私钥加密，本地造不出）。
+var m115DecodeFn = m115Decode
+
+// resolvePlayChrome 走 POST proapi.115.com/app/chrome/downurl 加密通道。
+// 请求必须用 115 浏览器 UA；直链绑定取链时的 UA+Cookie，原样透传播放器。
+func (d *Driver) resolvePlayChrome(ctx context.Context, c *http.Client, s *source.Server, node drv.FileNode, pickCode string) (*source.ResolvedPlay, int, error) {
+	hdrs := d.headersFor(s)
+	ua := ClientUserAgents["web"]
+	hdrs["User-Agent"] = ua
+
+	key := m115KeyGen()
+	plain, _ := json.Marshal(map[string]string{"pickcode": pickCode})
+	endpoint := fmt.Sprintf("%s/app/chrome/downurl?t=%d", d.ProAPIBase, time.Now().Unix())
+	raw, status, _, err := drv.DoForm(ctx, c, endpoint, url.Values{
+		"data": {m115Encode(plain, key)},
+	}, hdrs)
+	if err != nil {
+		return nil, status, err
+	}
+	if err := drv.CheckStatus(d.rl, s.ID, status, raw); err != nil {
+		return nil, status, err
+	}
+	var resp struct {
+		State bool   `json:"state"`
+		Msg   string `json:"msg"`
+		Error string `json:"error"`
+		Data  string `json:"data"`
+	}
+	if err := drv.UnmarshalJSON(raw, &resp, "115 获取直链"); err != nil {
+		return nil, status, err
+	}
+	if !resp.State || resp.Data == "" {
+		msg := resp.Msg
+		if msg == "" {
+			msg = resp.Error
+		}
+		if strings.Contains(msg, "重新登录") || strings.Contains(msg, "未登录") {
+			return nil, http.StatusUnauthorized, source.Auth("115 登录已失效")
+		}
+		return nil, status, source.Msg("%s", msg)
+	}
+	decoded, err := m115DecodeFn(resp.Data, key)
+	if err != nil {
+		return nil, status, source.Msg("115 直链响应解密失败: %v", err)
+	}
+	var entries map[string]struct {
+		URL struct {
+			URL string `json:"url"`
+		} `json:"url"`
+	}
+	if err := json.Unmarshal(decoded, &entries); err != nil {
+		return nil, status, source.Msg("115 直链响应解析失败: %v", err)
+	}
+	playURL := ""
+	for _, e := range entries {
+		if e.URL.URL != "" {
+			playURL = e.URL.URL
+			break
+		}
+	}
+	if playURL == "" {
+		return nil, status, source.Msg("115 直链响应为空")
+	}
+	playHeaders := map[string]string{
+		"User-Agent": ua,
+		"Referer":    "https://115.com/",
+	}
+	if hdrs["Cookie"] != "" {
+		playHeaders["Cookie"] = hdrs["Cookie"]
+	}
+	rp := source.Simple(playURL, node.Name, playHeaders)
+	rp.UserAgentOverride = &ua
+	return &rp, status, nil
+}
+
+func (d *Driver) resolvePlayWeb(ctx context.Context, c *http.Client, s *source.Server, node drv.FileNode, pickCode string) (*source.ResolvedPlay, int, error) {
 	hdrs := d.headersFor(s)
 	endpoint := fmt.Sprintf("%s/files/download?pickcode=%s", d.WebAPIBase, url.QueryEscape(pickCode))
 	raw, status, _, err := drv.DoJSON(ctx, c, http.MethodGet, endpoint, nil, hdrs)
@@ -558,7 +657,7 @@ func (d *Driver) resolvePlayOnce(ctx context.Context, c *http.Client, s *source.
 		if msg == "" {
 			msg = resp.Error
 		}
-		return nil, status, source.Msg("115 获取直链失败: %s", msg)
+		return nil, status, source.Msg("%s", msg)
 	}
 
 	// 115 direct links strictly require the exact matching User-Agent and Cookie.
