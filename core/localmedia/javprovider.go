@@ -67,6 +67,7 @@ const (
 type JavProvider struct {
 	GetavBase  string // 默认 https://getav.co
 	JavBusBase string // 默认 https://www.javbus.com
+	DMMBase    string // 默认 https://pics.dmm.co.jp（AVIF 封面的 JPG 替代源）
 	HTTPClient *http.Client
 	CacheDir   string
 	// MinInterval 覆盖两站请求间隔（测试用 0）；负数表示用默认。
@@ -90,6 +91,7 @@ func NewJavProvider() *JavProvider {
 	return &JavProvider{
 		GetavBase:   "https://getav.co",
 		JavBusBase:  "https://www.javbus.com",
+		DMMBase:     "https://pics.dmm.co.jp",
 		CacheDir:    filepath.Join(paths.CacheDir(), "localmedia_jav"),
 		MinInterval: -1,
 		mem:         map[string]javCacheEntry{},
@@ -127,6 +129,11 @@ func (p *JavProvider) Fetch(ctx context.Context, code string) (*JavMeta, error) 
 		}
 		if ent.Meta != nil {
 			cp := *ent.Meta
+			// 旧缓存里只有 AVIF 封面（安卓解码不稳、真机空白）：
+			// 顺手探一次 DMM JPG 替代，成功就更新缓存。
+			if isAVIFURL(cp.PosterURL) && p.upgradePosterToDMM(ctx, &cp) {
+				p.cachePut(code, javCacheEntry{At: time.Now().Unix(), Meta: &cp})
+			}
 			return &cp, nil
 		}
 	}
@@ -166,6 +173,12 @@ func (p *JavProvider) Fetch(ctx context.Context, code string) (*JavMeta, error) 
 		}
 	}
 
+	// getav 封面常是 AVIF（SSIS-573 实测），JavBus 又被年龄验证挡时
+	// 只剩 AVIF，安卓 Coil 解码不稳表现为封面空白。探 DMM 官方 JPG
+	// 封面替代，探到才换，探不到保留 AVIF。
+	if isAVIFURL(meta.PosterURL) {
+		p.upgradePosterToDMM(ctx, meta)
+	}
 	p.cachePut(code, javCacheEntry{At: time.Now().Unix(), Meta: meta})
 	cp := *meta
 	return &cp, nil
@@ -200,6 +213,66 @@ func mergeJavMeta(dst, src *JavMeta) {
 	if dst.Source != "" && src.Source != "" && dst.Source != src.Source {
 		dst.Source = dst.Source + "+" + src.Source
 	}
+}
+
+func isAVIFURL(u string) bool {
+	u = strings.ToLower(u)
+	if i := strings.IndexAny(u, "?#"); i >= 0 {
+		u = u[:i]
+	}
+	return strings.HasSuffix(u, ".avif")
+}
+
+// dmmPosterURL 按番号推 DMM 官方封面地址：SSIS-573 →
+// /digital/video/ssis00573/ssis00573pl.jpg。非 DMM 系厂牌会 404，
+// 调用方必须实探确认后才采用。
+func (p *JavProvider) dmmPosterURL(code string) string {
+	letters, digits, ok := strings.Cut(code, "-")
+	if !ok || letters == "" || digits == "" || strings.Contains(digits, "-") {
+		return ""
+	}
+	for _, c := range digits {
+		if c < '0' || c > '9' {
+			return ""
+		}
+	}
+	id := strings.ToLower(letters) + fmt.Sprintf("%05s", digits)
+	base := p.DMMBase
+	if base == "" {
+		base = "https://pics.dmm.co.jp"
+	}
+	return base + "/digital/video/" + id + "/" + id + "pl.jpg"
+}
+
+// upgradePosterToDMM 探 DMM JPG 封面，200 且是 JPEG 才替换 PosterURL。
+func (p *JavProvider) upgradePosterToDMM(ctx context.Context, meta *JavMeta) bool {
+	u := p.dmmPosterURL(meta.Code)
+	if u == "" {
+		return false
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	if err != nil {
+		return false
+	}
+	req.Header.Set("User-Agent", javBrowserUA)
+	req.Header.Set("Referer", "https://www.dmm.co.jp/")
+	resp, err := p.client().Do(req)
+	if err != nil {
+		return false
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return false
+	}
+	head := make([]byte, 3)
+	if _, err := io.ReadFull(resp.Body, head); err != nil {
+		return false
+	}
+	if head[0] != 0xFF || head[1] != 0xD8 || head[2] != 0xFF {
+		return false
+	}
+	meta.PosterURL = u
+	return true
 }
 
 func isJPEGURL(u string) bool {

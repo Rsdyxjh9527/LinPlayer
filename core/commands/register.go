@@ -77,7 +77,16 @@ func registerJavImageOrigins() {
 	account.AllowImageOrigin("https://www.javbus.com", http.Header{
 		"Referer": {"https://www.javbus.com/"},
 	})
-	account.AllowImageOrigin("https://static.worldstatic.com", http.Header{})
-	account.AllowImageOrigin("https://getav.co", http.Header{})
-	account.AllowImageOrigin("https://getav.net", http.Header{})
+	// getav 封面图床带站内 Referer + 浏览器 UA，裸请求容易吃 403。
+	getavHdr := http.Header{
+		"Referer":    {"https://getav.co/"},
+		"User-Agent": {"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"},
+	}
+	account.AllowImageOrigin("https://static.worldstatic.com", getavHdr)
+	account.AllowImageOrigin("https://getav.co", getavHdr)
+	account.AllowImageOrigin("https://getav.net", getavHdr)
+	// AVIF 封面的 DMM JPG 替代源。
+	account.AllowImageOrigin("https://pics.dmm.co.jp", http.Header{
+		"Referer": {"https://www.dmm.co.jp/"},
+	})
 }

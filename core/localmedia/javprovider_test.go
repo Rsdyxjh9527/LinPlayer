@@ -176,3 +176,43 @@ func TestJavProviderGetav403CooldownFallsBackToJavBus(t *testing.T) {
 		t.Fatalf("getav hit during cooldown: %d", getavHits.Load())
 	}
 }
+
+// getav 封面 AVIF + JavBus 被挡时，探 DMM JPG 替代（SSIS-573 真机空白）。
+func TestJavProviderAVIFPosterUpgradesToDMM(t *testing.T) {
+	getavBody := readFixture(t, "getav-ssis573.html")
+	getavSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write(getavBody)
+	}))
+	defer getavSrv.Close()
+	busSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusForbidden)
+	}))
+	defer busSrv.Close()
+	var dmmPath string
+	dmmSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		dmmPath = r.URL.Path
+		_, _ = w.Write([]byte{0xFF, 0xD8, 0xFF, 0xE0, 0, 0})
+	}))
+	defer dmmSrv.Close()
+
+	p := NewJavProvider()
+	p.GetavBase = getavSrv.URL
+	p.JavBusBase = busSrv.URL
+	p.DMMBase = dmmSrv.URL
+	p.CacheDir = t.TempDir()
+	p.MinInterval = 0
+
+	meta, err := p.Fetch(context.Background(), "SSIS-573")
+	if err != nil {
+		t.Fatalf("fetch: %v", err)
+	}
+	if dmmPath != "/digital/video/ssis00573/ssis00573pl.jpg" {
+		t.Fatalf("dmm path: %q", dmmPath)
+	}
+	if !strings.HasSuffix(meta.PosterURL, "ssis00573pl.jpg") {
+		t.Fatalf("poster should be DMM jpg: %q", meta.PosterURL)
+	}
+	if javMetaComplete(&MovieItem{PosterURL: "https://x/a.avif", Genres: []string{"a"}}) {
+		t.Fatal("AVIF poster must not count as complete")
+	}
+}

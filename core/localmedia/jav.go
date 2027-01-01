@@ -164,10 +164,11 @@ func (m *ScanManager) processJavBatch(ctx context.Context, serverID string, file
 	return matched, firstErr
 }
 
-// javMetaComplete 条目元数据是否已刮全（有封面或标签即视为刮过，
-// 避免每轮扫描重复抓；裸条目两者皆无，下轮重试）。
+// javMetaComplete 条目元数据是否已刮全。封面是 AVIF 不算全：安卓
+// 解码不稳真机空白，下一轮扫描要重试抓 JPG 封面（provider 缓存
+// 命中时也会探 DMM 替代，不会反复打 getav）。
 func javMetaComplete(m *MovieItem) bool {
-	return m != nil && (m.PosterURL != "" || len(m.Genres) > 0)
+	return m != nil && m.PosterURL != "" && !isAVIFURL(m.PosterURL)
 }
 
 // applyJavMeta 把抓取结果写进条目。标题存「【番号】中文标题」保字幕
