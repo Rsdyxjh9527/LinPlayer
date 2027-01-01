@@ -389,14 +389,15 @@ fun PlayerPage(nav: NavController, entry: NavBackStackEntry) {
         onEnded = { if (everMoved) leave() else openFailed = true },
     )
 
-    // 4 秒 / 12 秒兜底撤黑幕
+    // 4 秒 / 12 秒兜底撤黑幕。起播已失败时绝不置 everMoved：
+    // 否则字幕记忆会在流没起来时挂载并弹「挂载失败」红条。
     LaunchedEffect(activeItemId) {
         delay(4000)
-        if (!buffering) everMoved = true
+        if (!buffering && !openFailed) everMoved = true
     }
     LaunchedEffect(activeItemId) {
         delay(12_000)
-        everMoved = true
+        if (!openFailed) everMoved = true
     }
 
     PlayerMediaInfoReporter(
@@ -411,8 +412,8 @@ fun PlayerPage(nav: NavController, entry: NavBackStackEntry) {
     )
 
     // 视频字幕记忆:上次给这个视频加载过的在线字幕,起播后直接挂载
-    LaunchedEffect(activeItemId, everMoved, engine, activeTitle) {
-        if (!everMoved || loadedOnlineSubs.isNotEmpty()) return@LaunchedEffect
+    LaunchedEffect(activeItemId, everMoved, engine, activeTitle, openFailed) {
+        if (!everMoved || openFailed || loadedOnlineSubs.isNotEmpty()) return@LaunchedEffect
         var foundRes: kotlinx.serialization.json.JsonObject? = null
         for (key in subtitleMemoryKeys(app.session.value?.server, activeItemId, activeTitle)) {
             val r = runCatching { app.call("subtitles.recall", args("key" to key)).obj() }.getOrNull()
@@ -438,14 +439,17 @@ fun PlayerPage(nav: NavController, entry: NavBackStackEntry) {
                 rememberedSubLoaded = true
                 app.toast("已自动加载上次字幕：${loaded.title}", ToastKind.Ok)
             }.onFailure {
-                app.toast("上次字幕挂载失败：${it.message ?: "未知错误"}", ToastKind.Error)
+                // 播放没真正起来时挂载失败不报（起播失败页已经说明原因）
+                if (!openFailed) {
+                    app.toast("上次字幕挂载失败：${it.message ?: "未知错误"}", ToastKind.Error)
+                }
             }
         }
     }
 
     // 无中文字幕自动提示浮条（开启 auto_suggest_zh 且起播后检测到无中文字幕轨时异步匹配，换集自动取消）
-    LaunchedEffect(activeItemId, everMoved, engine) {
-        if (!everMoved) return@LaunchedEffect
+    LaunchedEffect(activeItemId, everMoved, engine, openFailed) {
+        if (!everMoved || openFailed) return@LaunchedEffect
         suggestedSubHit = null
         delay(1200)
         if (latestRememberedSubLoaded) return@LaunchedEffect
